@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- HiruOS: repos separados estilo org (Evolution-X).
+       Repos ainda nao criados na conta: integracao GitHub nao cria/forka (403).
+       Ate la, reproducao oficial = manifest EvoX + local_manifests/r8q.xml + patches/. -->
+  <remote name="hiruos" fetch="https://github.com/hirumixx3" />
+
+  <!-- <remove-project name="..." /> <project path="build/make" name="android_build_make" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="device/samsung/r8q" name="android_device_samsung_r8q" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="frameworks/base" name="android_frameworks_base" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="hardware/libhardware" name="android_hardware_libhardware" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="kernel/samsung/sm8250" name="android_kernel_samsung_sm8250" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="lineage-sdk" name="android_lineage-sdk" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Aperture" name="android_packages_apps_Aperture" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Contacts" name="android_packages_apps_Contacts" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/DeskClock" name="android_packages_apps_DeskClock" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Dialer" name="android_packages_apps_Dialer" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/DocumentsUI" name="android_packages_apps_DocumentsUI" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Etar" name="android_packages_apps_Etar" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Evolver" name="android_packages_apps_Evolver" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/ExactCalculator" name="android_packages_apps_ExactCalculator" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Gallery2" name="android_packages_apps_Gallery2" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/GameSpace" name="android_packages_apps_GameSpace" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Glimpse" name="android_packages_apps_Glimpse" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Jelly" name="android_packages_apps_Jelly" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Launcher3" name="android_packages_apps_Launcher3" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Messaging" name="android_packages_apps_Messaging" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Recorder" name="android_packages_apps_Recorder" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Settings" name="android_packages_apps_Settings" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/ThemeStore" name="android_packages_apps_ThemeStore" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="packages/apps/Updater" name="android_packages_apps_Updater" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="vendor/extras" name="android_vendor_extras" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="vendor/gms" name="android_vendor_gms" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="vendor/lineage" name="android_vendor_lineage" remote="hiruos" revision="hiruos-17.0" /> -->
+  <!-- <remove-project name="..." /> <project path="vendor/pixel-style" name="android_vendor_pixel-style" remote="hiruos" revision="hiruos-17.0" /> -->
+</manifest>

@@ -1,7 +1,3 @@
-# HiruOS patch: packages/apps/Settings
-# base HEAD: 9d21c1c6a73c4904f0074601772f60c42158edb2
-# snapshot: 2026-12-22T01:02:13Z
-# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
 index d0efc5b..1ebc34d 100644
 --- a/AndroidManifest.xml

@@ -1,7 +1,3 @@
-# HiruOS patch: packages/apps/Launcher3
-# base HEAD: e8af433fa8f0dcfeb01d304e827dd3f5d990d5d1
-# snapshot: 2026-12-22T01:02:13Z
-# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
 diff --git a/res/drawable/ic_launcher_background.xml b/res/drawable/ic_launcher_background.xml
 index fb2ab5542e..a8a093300b 100644
 --- a/res/drawable/ic_launcher_background.xml

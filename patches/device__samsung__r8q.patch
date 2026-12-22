@@ -1,7 +1,3 @@
-# HiruOS patch: device/samsung/r8q
-# base HEAD: 7ef03ed1197a932ecb0c11924ceae2766552d137
-# snapshot: 2026-12-22T01:02:13Z
-# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
 diff --git a/BoardConfig.mk b/BoardConfig.mk
 index 9f77089..de12fc5 100644
 --- a/BoardConfig.mk
@@ -31,10 +27,10 @@ index 9f77089..de12fc5 100644
  # VINTF
  DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/configs/manifest.xml
 diff --git a/device.mk b/device.mk
-index 9b1007e..e18e234 100644
+index 9b1007e..4f70a01 100644
 --- a/device.mk
 +++ b/device.mk
-@@ -86,3 +86,16 @@ $(call soong_config_set,surfaceflinger,udfps_lib,//hardware/samsung/fingerprint:
+@@ -86,3 +86,17 @@ $(call soong_config_set,surfaceflinger,udfps_lib,//hardware/samsung/fingerprint:
  
  # Inherit r8q blobs
  $(call inherit-product, vendor/samsung/r8q/r8q-vendor.mk)
@@ -51,6 +47,7 @@ index 9b1007e..e18e234 100644
 +
 +# HiruOS 1.3: seletores de animacao e icone FOD (igual EvoX)
 +PRODUCT_PACKAGES += UdfpsAnimations UdfpsIcons
++
 diff --git a/lineage_r8q.mk b/lineage_r8q.mk
 index 044f0b7..9546f1d 100644
 --- a/lineage_r8q.mk

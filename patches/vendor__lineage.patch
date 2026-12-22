@@ -1,9 +1,3 @@
-# HiruOS patch: vendor/lineage
-# base HEAD: 721ae692da3a45d996f0d0a388a07d40d0756d20
-# snapshot: 2026-12-22T01:02:13Z
-# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
-# NOTE: binary file changes stripped from this patch (git apply cannot apply placeholders);
-# see docs/EXCLUDED-BINARIES.txt for: bootanimation/prebuilts/bootanimation.zip, overlay/common/frameworks/base/core/res/res/drawable-nodpi/default_wallpaper.png
 diff --git a/bootanimation/prebuilts/prebuilts.mk b/bootanimation/prebuilts/prebuilts.mk
 index ebe8037..f331e71 100644
 --- a/bootanimation/prebuilts/prebuilts.mk
@@ -30,7 +24,7 @@ index 635c479..44c98a1 100644
  # Media
  PRODUCT_PRODUCT_PROPERTIES += \
 diff --git a/config/common_mobile_full.mk b/config/common_mobile_full.mk
-index 27ecbdf..2d9f80c 100644
+index 27ecbdf..cdd1ce8 100644
 --- a/config/common_mobile_full.mk
 +++ b/config/common_mobile_full.mk
 @@ -5,6 +5,16 @@ PRODUCT_SIZE := full
@@ -42,7 +36,7 @@ index 27ecbdf..2d9f80c 100644
 +    Jelly \
 +    AudioFX \
 +    ThemeStore \
-+    Gallery2 \
++    Glimpse \
 +    Recorder \
 +    Etar \
 +    Twelve \
@@ -63,7 +57,7 @@ index 576a3d4..6c3807f 100644
      OmniJaws \
      OmniStyle \
 diff --git a/config/version.mk b/config/version.mk
-index 0c4efad..a3eb2a5 100644
+index 0c4efad..87d12f5 100644
 --- a/config/version.mk
 +++ b/config/version.mk
 @@ -18,15 +18,15 @@ EVO_VERSION := $(EVO_VERSION_BASE)-Vanilla
@@ -71,11 +65,11 @@ index 0c4efad..a3eb2a5 100644
  
  # Internal version
 -LINEAGE_VERSION := EvolutionX-$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(shell date +%Y%m%d)-$(LINEAGE_BUILD)-$(EVO_VERSION)-$(EVO_BUILD_TYPE)
-+LINEAGE_VERSION := HiruOS-$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(shell date +%Y%m%d)-$(LINEAGE_BUILD)-1.5-$(EVO_BUILD_TYPE)
++LINEAGE_VERSION := HiruOS-$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(shell date +%Y%m%d)-$(LINEAGE_BUILD)-1.6-$(EVO_BUILD_TYPE)
  
  # Display version
 -LINEAGE_DISPLAY_VERSION := v$(EVO_VERSION)-$(shell date +%Y%m%d)
-+LINEAGE_DISPLAY_VERSION := v1.5-$(shell date +%Y%m%d)
++LINEAGE_DISPLAY_VERSION := v1.6-$(shell date +%Y%m%d)
  
 -# Evolution X version properties
 +# HiruOS version properties
@@ -89,7 +83,7 @@ index 0c4efad..a3eb2a5 100644
 +    ro.hiruos.build.version=$(LINEAGE_VERSION) \
 +    ro.hiruos.display.version=$(LINEAGE_DISPLAY_VERSION) \
 +    ro.hiruos.version=$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR) \
-+    ro.modversion=1.5
++    ro.modversion=1.6
 diff --git a/overlay/common/frameworks/base/core/res/res/values/config.xml b/overlay/common/frameworks/base/core/res/res/values/config.xml
 index afa7e24..6b42e13 100644
 --- a/overlay/common/frameworks/base/core/res/res/values/config.xml

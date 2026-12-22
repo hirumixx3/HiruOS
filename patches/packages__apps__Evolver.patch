@@ -1,7 +1,3 @@
-# HiruOS patch: packages/apps/Evolver
-# base HEAD: a57a20875dab88ec8aeec9730d40964a1ee6c6e7
-# snapshot: 2026-12-22T01:02:13Z
-# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
 diff --git a/res/drawable/ic_evolver_about.xml b/res/drawable/ic_evolver_about.xml
 deleted file mode 100644
 index 12612be..0000000

@@ -7,9 +7,8 @@ Android / LineageOS / Evolution X 17 (`lineage-24.0`), feita para o
 > `about_info`: "HiruOS é uma ROM Android personalizada do Hirumisu, baseada
 > em Android e no projeto LineageOS, feita para o Galaxy S20 FE (r8q)."
 
-Este repositório é o **snapshot de source da HiruOS 1.5** tirado da tree de
-build (`~/evox_r8q`) em **2026-12-22T01:02:13Z**, com a build da 1.5 ainda
-rodando em paralelo (snapshot somente-leitura, sem interromper a build; ver
+Este repositório é o **snapshot de source da HiruOS 1.6** tirado da tree de
+build (`~/evox_r8q`) em **2026-12-22T01:02:13Z**, com a build da 1.6 (snapshot somente-leitura, sem interromper a build; ver
 [`docs/SNAPSHOT-STATE.txt`](docs/SNAPSHOT-STATE.txt)). A source da ROM é a
 tree Android completa (1264 projetos via `repo`); o que é específico da
 HiruOS são o manifest local do r8q + as alterações em 28 projetos, que estão
@@ -107,3 +106,7 @@ m evolution -j8
   **nenhuma mudança de source** em relação ao snapshot. Se a build/agente em
   paralelo editar a tree depois de 2026-12-22T01:02:13Z, isso não está aqui.
 - Nada aqui foi testado em aparelho por este snapshot — é só a source.
+
+## Repos estilo org
+
+Ver [`docs/ORG-REPOS.md`](docs/ORG-REPOS.md) e `manifest/local_manifests/hiruos-repos.xml`.
