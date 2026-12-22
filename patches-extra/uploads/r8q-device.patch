@@ -1,0 +1,964 @@
+From 12c5d56865e7e37cd91a5bce818ea2c26ab00760 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:37:42 +0000
+Subject: [PATCH] r8q: FOD completo UDFPS, apps, estabilidade, launcher e
+ navegacao (Hirumisu)
+
+---
+ BoardConfig.mk                                |   6 +-
+ FINGERPRINT.md                                |  18 ++
+ configs/kernel/r8q.config                     |  20 ++
+ configs/modprobe/modules.load.normal          |   6 +
+ configs/properties/vendor.prop                |   9 +
+ device.mk                                     |  46 +++
+ fingerprint/Android.bp                        | 303 ++++++++++++++++++
+ ...d.hardware.gatekeeper@1.0-service-mdfpp.rc |   8 +
+ ...oid.hardware.gatekeeper@1.0-service-qti.rc |   4 +
+ .../android.hardware.keymaster@4.0-service.rc |  14 +
+ fingerprint/init/init.fingerprint.rc          |  37 +++
+ fingerprint/init/qseecomd.rc                  |  11 +
+ ...vendor.qti.hardware.qseecom@1.0-service.rc |  14 +
+ ...ware.biometrics.fingerprint@3.0-service.rc |   7 +
+ fingerprint/packages.txt                      |  39 +++
+ ...ndroid.hardware.biometrics.fingerprint.xml |  11 +
+ .../vintf/android.hardware.gatekeeper.xml     |  11 +
+ .../vintf/android.hardware.keymaster.xml      |  11 +
+ .../vintf/vendor.qti.hardware.qseecom.xml     |  11 +
+ lineage_r8q.mk                                |  24 +-
+ .../base/core/res/res/values/config.xml       |  20 ++
+ .../base/core/res/res/values/dimens.xml       |   3 +
+ sepolicy/vendor/device.te                     |   1 +
+ sepolicy/vendor/file.te                       |   2 +
+ sepolicy/vendor/file_contexts                 |   5 +
+ sepolicy/vendor/genfs_contexts                |   4 +
+ sepolicy/vendor/hal_fingerprint_default.te    |  18 ++
+ sepolicy/vendor/hal_qseecom_default.te        |   6 +
+ sepolicy/vendor/tee.te                        |   9 +
+ 29 files changed, 674 insertions(+), 4 deletions(-)
+ create mode 100644 FINGERPRINT.md
+ create mode 100644 fingerprint/Android.bp
+ create mode 100644 fingerprint/init/android.hardware.gatekeeper@1.0-service-mdfpp.rc
+ create mode 100644 fingerprint/init/android.hardware.gatekeeper@1.0-service-qti.rc
+ create mode 100644 fingerprint/init/android.hardware.keymaster@4.0-service.rc
+ create mode 100644 fingerprint/init/init.fingerprint.rc
+ create mode 100644 fingerprint/init/qseecomd.rc
+ create mode 100644 fingerprint/init/vendor.qti.hardware.qseecom@1.0-service.rc
+ create mode 100644 fingerprint/init/vendor.samsung.hardware.biometrics.fingerprint@3.0-service.rc
+ create mode 100644 fingerprint/packages.txt
+ create mode 100644 fingerprint/vintf/android.hardware.biometrics.fingerprint.xml
+ create mode 100644 fingerprint/vintf/android.hardware.gatekeeper.xml
+ create mode 100644 fingerprint/vintf/android.hardware.keymaster.xml
+ create mode 100644 fingerprint/vintf/vendor.qti.hardware.qseecom.xml
+ create mode 100644 sepolicy/vendor/hal_fingerprint_default.te
+ create mode 100644 sepolicy/vendor/hal_qseecom_default.te
+ create mode 100644 sepolicy/vendor/tee.te
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index e8d3fb8..6dcd51b 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -101,16 +101,16 @@ SSI_PARTITIONS := product system system_ext
+ TREBLE_PARTITIONS := odm vendor
+ ALL_PARTITIONS := $(DLKM_PARTITIONS) $(SSI_PARTITIONS) $(TREBLE_PARTITIONS)
+ 
+-BOARD_SUPER_PARTITION_SIZE := 10292822016
++BOARD_SUPER_PARTITION_SIZE := 28991029248
+ BOARD_SUPER_PARTITION_GROUPS := qti_dynamic_partitions
+ BOARD_QTI_DYNAMIC_PARTITIONS_PARTITION_LIST := $(ALL_PARTITIONS)
+-BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 10288627712
++BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 28986834944
+ 
+ $(foreach p, $(DLKM_PARTITIONS), \
+     $(eval BOARD_USES_$(call to-upper, $(p))IMAGE := true))
+ 
+ BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE := 2147483648
+-BOARD_SYSTEMIMAGE_PARTITION_RESERVED_SIZE := 1073741824
++BOARD_SYSTEMIMAGE_PARTITION_RESERVED_SIZE := 17179869184
+ BOARD_SYSTEM_EXTIMAGE_PARTITION_RESERVED_SIZE := 536870912
+ -include vendor/lineage/config/BoardConfigReservedSize.mk
+ 
+diff --git a/FINGERPRINT.md b/FINGERPRINT.md
+new file mode 100644
+index 0000000..fa38d08
+--- /dev/null
++++ b/FINGERPRINT.md
+@@ -0,0 +1,18 @@
++# Fingerprint FOD (Goodix GW9558) — r8q — autoria Hirumisu
++
++Kernel: drivers/fingerprint/ GW9558 + HBM mask_brightness +
++drivers/firmware/qcom/qcom_qseecom_vendor.c (/dev/qseecom) + DTS goodix_fp@0 SPI7.
++
++ROM (19/12/2026): cadeia completa dos blobs vendor UN1CA (G780GXXSHEYJ1)
++em device/samsung/r8q/fingerprint/:
++- vendor.samsung.hardware.biometrics.fingerprint@3.0-service (HIDL 2.1)
++- libbauthserver/libbauthtzcommon/libQSEEComAPI/libgf_in_system_lib
++- qseecomd + vendor.qti.hardware.qseecom@1.0-service
++- gatekeeper@1.0 (qti + mdfpp) e keymaster@4.0 pra HAT
++- init rc + VINTF fragments + sepolicy (hal_fingerprint_default/tee)
++- TA securefp/cmnlib64: carregado de /vendor/firmware_mnt/image
++  (particao apnhlos ja montada pelo fstab.r8q)
++
++Referencia: derekross/omamobile device/r8q/FINGERPRINT-PLAN.md
++SPI qupv3_se7 (gpio20-23) e XPU/TZ-owned; captura/template no TA securefp.
++Prova final so no aparelho: cadastro + desbloqueio.
+diff --git a/configs/kernel/r8q.config b/configs/kernel/r8q.config
+index 54bcf07..46508f7 100644
+--- a/configs/kernel/r8q.config
++++ b/configs/kernel/r8q.config
+@@ -220,3 +220,23 @@ CONFIG_DEVFREQ_GOV_ADRENO_TZ=y
+ # Power management
+ CONFIG_CPU_IDLE_GOV_TEO=y
+ CONFIG_PCIEASPM_POWERSAVE=y
++
++# FOD Goodix GW9558 + HBM S6E3FC3 - autoria: Hirumisu
++CONFIG_SENSORS_FINGERPRINT=m
++CONFIG_SENSORS_FINGERPRINT_QCOM=m
++CONFIG_SENSORS_FINGERPRINT_NORMALSPI=m
++CONFIG_SENSORS_GW9558X=m
++CONFIG_LCD_CLASS_DEVICE=m
++CONFIG_SPI_QCOM_GENI=m
++CONFIG_QCOM_QSEECOM=y
++CONFIG_QCOM_QSEECOM_VENDOR=y
++
++# Watchdog sempre ativo (anti-congelamento, autoria Hirumisu)
++CONFIG_QCOM_WDT=y
++CONFIG_WATCHDOG_NOWAYOUT=y
++
++# Fingerprint GW9558 built-in (modulo nao carregava; autoria Hirumisu)
++CONFIG_SENSORS_FINGERPRINT=y
++CONFIG_SENSORS_FINGERPRINT_QCOM=y
++CONFIG_SENSORS_FINGERPRINT_NORMALSPI=y
++CONFIG_SENSORS_GW9558X=y
+diff --git a/configs/modprobe/modules.load.normal b/configs/modprobe/modules.load.normal
+index abf6f4d..95c8f72 100644
+--- a/configs/modprobe/modules.load.normal
++++ b/configs/modprobe/modules.load.normal
+@@ -80,3 +80,9 @@ fastrpc
+ # NFC (Samsung S3NRN4V / NXP PN547/SN100)
+ nxp-nci_i2c
+ s3fwrn5_i2c
++
++# Fingerprint FOD (Goodix GW9558, autoria Hirumisu)
++spi-geni-qcom
++lcd
++fingerprint
++fingerprint_sysfs
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index 2c7b9da..0baa364 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -68,3 +68,12 @@ vendor.vibrator.effect.thud.duration_ms=25
+ 
+ # ZRAM
+ persist.sys.zram_enabled=1
++
++# Chamadas/VoLTE (mm-radio, sem IMS QTI)
++persist.dbg.volte_avail_ovr=1
++persist.dbg.vt_avail_ovr=1
++persist.dbg.wfc_avail_ovr=1
++
++# Bluetooth A2DP sem offload (pedido Hirumisu)
++persist.bluetooth.a2dp_offload.disabled=true
++ro.bluetooth.a2dp_offload.supported=false
+diff --git a/device.mk b/device.mk
+index b8db04b..45c2065 100644
+--- a/device.mk
++++ b/device.mk
+@@ -197,6 +197,7 @@ PRODUCT_PACKAGES += \
+     modem_manager.rc
+ 
+ PRODUCT_COPY_FILES += \
++    frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml \
+     frameworks/native/data/etc/android.hardware.telephony.calling.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.calling.xml \
+     frameworks/native/data/etc/android.hardware.telephony.data.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.data.xml \
+     frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
+@@ -208,6 +209,10 @@ endif
+ PRODUCT_VENDOR_PROPERTIES += \
+     ro.telephony.default_network=9
+ 
++# Feature fingerprint (opcao nas Configuracoes, autoria Hirumisu)
++PRODUCT_COPY_FILES += \
++    frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml
++
+ # Recovery
+ PRODUCT_COPY_FILES += \
+     system/extras/ext4_utils/mke2fs.conf:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/mke2fs.conf
+@@ -236,3 +241,44 @@ PRODUCT_SOONG_NAMESPACES += \
+ 
+ # VINTF
+ TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true
++
++# Fingerprint FOD completo (autoria Hirumisu): HAL Samsung + qseecomd +
++# gatekeeper/keymaster (blobs vendor UN1CA G780G) sobre kernel FP1/FP2/FP3
++PRODUCT_PACKAGES += \
++    r8q_fp_vendor_qti_hardware_qseecom_1_0_service \
++    r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_service \
++    r8q_fp_qseecomd \
++    r8q_fp_fingerprint_default_so \
++    r8q_fp_android_hardware_gatekeeper_1_0_service_qti \
++    r8q_fp_android_hardware_gatekeeper_1_0_impl_so \
++    r8q_fp_android_hardware_gatekeeper_1_0_impl_qti_so \
++    r8q_fp_gatekeeper_mdfpp_so \
++    r8q_fp_vendor_qti_hardware_qseecom_1_0_impl_so \
++    r8q_fp_libQSEEComAPI_so \
++    r8q_fp_libbauthserver_so \
++    r8q_fp_libbauthtzcommon_so \
++    r8q_fp_libdiag_so \
++    r8q_fp_libdrmfs_so \
++    r8q_fp_libegis_fp_normal_sensor_test_so \
++    r8q_fp_libfloatingfeature_so \
++    r8q_fp_libgf_in_system_lib_so \
++    r8q_fp_libkeymaster_helper_so \
++    r8q_fp_libkeymasterdeviceutils_so \
++    r8q_fp_libkeymasterutils_so \
++    r8q_fp_libqcbor_so \
++    r8q_fp_libqfp_sensortest_so \
++    r8q_fp_libqtikeymaster4_so \
++    r8q_fp_librpmb_so \
++    r8q_fp_libsecnativefeature_so \
++    r8q_fp_libskeymaster4device_so \
++    r8q_fp_libspcom_so \
++    r8q_fp_libsynaFpSensorTestNwd_so \
++    r8q_fp_vendor_qti_hardware_fingerprint_1_0_so \
++    r8q_fp_vendor_qti_hardware_qseecom_1_0_so \
++    r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_so \
++    android.hardware.biometrics.fingerprint@2.1 \
++    android.hardware.gatekeeper@1.0 \
++    android.hardware.keymaster@3.0 \
++    android.hardware.keymaster@4.0 \
++    android.hardware.keymaster@4.1 \
++    libion
+diff --git a/fingerprint/Android.bp b/fingerprint/Android.bp
+new file mode 100644
+index 0000000..4292657
+--- /dev/null
++++ b/fingerprint/Android.bp
+@@ -0,0 +1,303 @@
++// Fingerprint FOD completo r8q (autoria Hirumisu)
++// Blobs Samsung/Qualcomm da vendor UN1CA (G780GXXSHEYJ1) + kernel FP1/FP2/FP3.
++// Referencia: derekross/omamobile device/r8q/FINGERPRINT-PLAN.md
++
++cc_prebuilt_binary {
++    name: "r8q_fp_android_hardware_gatekeeper_1_0_service_qti",
++    stem: "android.hardware.gatekeeper@1.0-service-qti",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/bin/hw/android.hardware.gatekeeper@1.0-service-qti"] } },
++    relative_install_path: "hw",
++    init_rc: ["init/android.hardware.gatekeeper@1.0-service-qti.rc", "init/android.hardware.gatekeeper@1.0-service-mdfpp.rc"],
++}
++
++cc_prebuilt_binary {
++    name: "r8q_fp_vendor_qti_hardware_qseecom_1_0_service",
++    stem: "vendor.qti.hardware.qseecom@1.0-service",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/bin/hw/vendor.qti.hardware.qseecom@1.0-service"] } },
++    relative_install_path: "hw",
++    init_rc: ["init/vendor.qti.hardware.qseecom@1.0-service.rc"],
++}
++
++cc_prebuilt_binary {
++    name: "r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_service",
++    stem: "vendor.samsung.hardware.biometrics.fingerprint@3.0-service",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/bin/hw/vendor.samsung.hardware.biometrics.fingerprint@3.0-service"] } },
++    relative_install_path: "hw",
++    init_rc: ["init/vendor.samsung.hardware.biometrics.fingerprint@3.0-service.rc", "init/init.fingerprint.rc"],
++}
++
++cc_prebuilt_binary {
++    name: "r8q_fp_qseecomd",
++    stem: "qseecomd",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/bin/qseecomd"] } },
++    init_rc: ["init/qseecomd.rc"],
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_android_hardware_gatekeeper_1_0_impl_so",
++    stem: "android.hardware.gatekeeper@1.0-impl",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/android.hardware.gatekeeper@1.0-impl.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_android_hardware_gatekeeper_1_0_impl_qti_so",
++    stem: "android.hardware.gatekeeper@1.0-impl-qti",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/hw/android.hardware.gatekeeper@1.0-impl-qti.so"] } },
++    relative_install_path: "hw",
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_gatekeeper_mdfpp_so",
++    stem: "gatekeeper.mdfpp",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/hw/gatekeeper.mdfpp.so"] } },
++    relative_install_path: "hw",
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_vendor_qti_hardware_qseecom_1_0_impl_so",
++    stem: "vendor.qti.hardware.qseecom@1.0-impl",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/hw/vendor.qti.hardware.qseecom@1.0-impl.so"] } },
++    relative_install_path: "hw",
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libQSEEComAPI_so",
++    stem: "libQSEEComAPI",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libQSEEComAPI.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libbauthserver_so",
++    stem: "libbauthserver",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libbauthserver.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libbauthtzcommon_so",
++    stem: "libbauthtzcommon",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libbauthtzcommon.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libdiag_so",
++    stem: "libdiag",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libdiag.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libdrmfs_so",
++    stem: "libdrmfs",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libdrmfs.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libegis_fp_normal_sensor_test_so",
++    stem: "libegis_fp_normal_sensor_test",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libegis_fp_normal_sensor_test.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libfloatingfeature_so",
++    stem: "libfloatingfeature",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libfloatingfeature.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libgf_in_system_lib_so",
++    stem: "libgf_in_system_lib",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libgf_in_system_lib.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libkeymaster_helper_so",
++    stem: "libkeymaster_helper",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libkeymaster_helper.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libkeymasterdeviceutils_so",
++    stem: "libkeymasterdeviceutils",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libkeymasterdeviceutils.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libkeymasterutils_so",
++    stem: "libkeymasterutils",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libkeymasterutils.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libqcbor_so",
++    stem: "libqcbor",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libqcbor.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libqfp_sensortest_so",
++    stem: "libqfp_sensortest",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libqfp_sensortest.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libqtikeymaster4_so",
++    stem: "libqtikeymaster4",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libqtikeymaster4.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_librpmb_so",
++    stem: "librpmb",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/librpmb.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libsecnativefeature_so",
++    stem: "libsecnativefeature",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libsecnativefeature.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libskeymaster4device_so",
++    stem: "libskeymaster4device",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libskeymaster4device.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libspcom_so",
++    stem: "libspcom",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libspcom.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_libsynaFpSensorTestNwd_so",
++    stem: "libsynaFpSensorTestNwd",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/libsynaFpSensorTestNwd.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_vendor_qti_hardware_fingerprint_1_0_so",
++    stem: "vendor.qti.hardware.fingerprint@1.0",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/vendor.qti.hardware.fingerprint@1.0.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_vendor_qti_hardware_qseecom_1_0_so",
++    stem: "vendor.qti.hardware.qseecom@1.0",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/vendor.qti.hardware.qseecom@1.0.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_so",
++    stem: "vendor.samsung.hardware.biometrics.fingerprint@3.0",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/vendor.samsung.hardware.biometrics.fingerprint@3.0.so"] } },
++}
++
++cc_prebuilt_library_shared {
++    name: "r8q_fp_fingerprint_default_so",
++    stem: "fingerprint.default",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/lib64/hw/fingerprint.default.so"] } },
++    relative_install_path: "hw",
++}
++
++cc_prebuilt_binary {
++    name: "r8q_fp_android_hardware_gatekeeper_1_0_service",
++    stem: "android.hardware.gatekeeper@1.0-service",
++    vendor: true,
++    check_elf_files: false,
++    strip: { none: true },
++    target: { android_arm64: { srcs: ["blobs/bin/hw/android.hardware.gatekeeper@1.0-service"] } },
++    relative_install_path: "hw",
++}
+diff --git a/fingerprint/init/android.hardware.gatekeeper@1.0-service-mdfpp.rc b/fingerprint/init/android.hardware.gatekeeper@1.0-service-mdfpp.rc
+new file mode 100644
+index 0000000..2ea57b8
+--- /dev/null
++++ b/fingerprint/init/android.hardware.gatekeeper@1.0-service-mdfpp.rc
+@@ -0,0 +1,8 @@
++service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service
++    interface android.hardware.gatekeeper@1.0::IGatekeeper mdfpp
++    class hal
++    user system
++    group system 5678
++
++on post-fs-data
++    mkdir /data/vendor/gatekeeper 0770 system system
+diff --git a/fingerprint/init/android.hardware.gatekeeper@1.0-service-qti.rc b/fingerprint/init/android.hardware.gatekeeper@1.0-service-qti.rc
+new file mode 100644
+index 0000000..2471fab
+--- /dev/null
++++ b/fingerprint/init/android.hardware.gatekeeper@1.0-service-qti.rc
+@@ -0,0 +1,4 @@
++service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
++    class early_hal
++    user system
++    group system 5678
+diff --git a/fingerprint/init/android.hardware.keymaster@4.0-service.rc b/fingerprint/init/android.hardware.keymaster@4.0-service.rc
+new file mode 100644
+index 0000000..0f5d698
+--- /dev/null
++++ b/fingerprint/init/android.hardware.keymaster@4.0-service.rc
+@@ -0,0 +1,14 @@
++service vendor.keymaster-4-0 /vendor/bin/hw/android.hardware.keymaster@4.0-service
++    interface android.hardware.keymaster@4.0::IKeymasterDevice default
++    class early_hal
++    user system
++    group system drmrpc
++
++on post-fs
++    mkdir /mnt/vendor/efs/DAK 0775 system system
++    restorecon -R /mnt/vendor/efs/DAK
++    chown system system /mnt/vendor/efs/DAK/gakkeybox
++    chmod 0644 /mnt/vendor/efs/DAK/gakkeybox
++
++on post-fs-data
++    mkdir /data/vendor/keymaster 0775 system system
+diff --git a/fingerprint/init/init.fingerprint.rc b/fingerprint/init/init.fingerprint.rc
+new file mode 100644
+index 0000000..eabac78
+--- /dev/null
++++ b/fingerprint/init/init.fingerprint.rc
+@@ -0,0 +1,37 @@
++on boot
++# Fingerprint sensor
++    chmod 0660 /dev/esfp0
++    chown system system /dev/esfp0
++
++    chmod 0660 /dev/goodix_fp
++    chown system system /dev/goodix_fp
++
++    chmod 0660 /dev/qbt2000_fd
++    chmod 0660 /dev/qbt2000_ipc
++    chmod 0660 /dev/qbtspi
++    chown system system /dev/qbt2000_fd
++    chown system system /dev/qbt2000_ipc
++    chown system system /dev/qbtspi
++
++    chown system radio /sys/class/fingerprint/fingerprint/type_check
++    chown system radio /sys/class/fingerprint/fingerprint/name
++    chown system radio /sys/class/fingerprint/fingerprint/vendor
++    chown system radio /sys/class/fingerprint/fingerprint/adm
++    chown system radio /sys/class/fingerprint/fingerprint/bfs_values
++    chown system radio /sys/class/fingerprint/fingerprint/position
++    chown system radio /sys/class/fingerprint/fingerprint/cbgecnt
++    chown system radio /sys/class/fingerprint/fingerprint/intcnt
++    chown system radio /sys/class/fingerprint/fingerprint/resetcnt
++    chown system radio /sys/class/fingerprint/fingerprint/wuhbtest
++    chown system radio /sys/class/fingerprint/fingerprint/rb
++
++    mkdir /data/vendor/misc 0770 system system
++    mkdir /data/vendor/misc/qti_fp 0770 system system
++    mkdir /data/vendor/misc/qti_fp/bg_estimation 0770 system system
++    mkdir /data/vendor/misc/qti_fp/calib_test 0770 system system
++    mkdir /data/vendor/misc/qti_fp/template 0770 system system
++
++    mkdir /data/vendor/biometrics 0770 system system
++    mkdir /data/vendor/fpSnrTest 0770 system system
++    mkdir /efs/biometrics 0770 system system
++    mkdir /efs/biometrics/meta 0770 system system
+\ No newline at end of file
+diff --git a/fingerprint/init/qseecomd.rc b/fingerprint/init/qseecomd.rc
+new file mode 100644
+index 0000000..c17d21d
+--- /dev/null
++++ b/fingerprint/init/qseecomd.rc
+@@ -0,0 +1,11 @@
++# Copyright (c) 2019 Qualcomm Technologies, Inc.
++# All Rights Reserved.
++# Confidential and Proprietary - Qualcomm Technologies, Inc.
++
++on init
++    start vendor.qseecomd
++
++service vendor.qseecomd /vendor/bin/qseecomd
++    class core
++    user root
++    group root
+diff --git a/fingerprint/init/vendor.qti.hardware.qseecom@1.0-service.rc b/fingerprint/init/vendor.qti.hardware.qseecom@1.0-service.rc
+new file mode 100644
+index 0000000..bae6658
+--- /dev/null
++++ b/fingerprint/init/vendor.qti.hardware.qseecom@1.0-service.rc
+@@ -0,0 +1,14 @@
++#
++# Copyright (c) 2019 Qualcomm Technologies, Inc.
++# All Rights Reserved.
++# Confidential and Proprietary - Qualcomm Technologies, Inc.
++#
++#
++
++on init
++    start qseecom-service
++
++service qseecom-service /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
++    class hal
++    user system
++    group system drmrpc
+diff --git a/fingerprint/init/vendor.samsung.hardware.biometrics.fingerprint@3.0-service.rc b/fingerprint/init/vendor.samsung.hardware.biometrics.fingerprint@3.0-service.rc
+new file mode 100644
+index 0000000..ea7c6a9
+--- /dev/null
++++ b/fingerprint/init/vendor.samsung.hardware.biometrics.fingerprint@3.0-service.rc
+@@ -0,0 +1,7 @@
++service vendor.fps_hal /vendor/bin/hw/vendor.samsung.hardware.biometrics.fingerprint@3.0-service
++    # "class hal" causes a race condition on some devices due to files created
++    # in /data. As a workaround, postpone startup until later in boot once
++    # /data is mounted.
++    class late_start
++    user system
++    group system input
+diff --git a/fingerprint/packages.txt b/fingerprint/packages.txt
+new file mode 100644
+index 0000000..fe4e53e
+--- /dev/null
++++ b/fingerprint/packages.txt
+@@ -0,0 +1,39 @@
++r8q_fp_android_hardware_gatekeeper_1_0_service
++r8q_fp_android_hardware_gatekeeper_1_0_service_qti
++r8q_fp_android_hardware_keymaster_4_0_service
++r8q_fp_vendor_qti_hardware_qseecom_1_0_service
++r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_service
++r8q_fp_qseecomd
++r8q_fp_android_hardware_gatekeeper_1_0_impl_so
++r8q_fp_android_hardware_gatekeeper_1_0_impl_qti_so
++r8q_fp_fingerprint_default_so
++r8q_fp_gatekeeper_mdfpp_so
++r8q_fp_vendor_qti_hardware_qseecom_1_0_impl_so
++r8q_fp_libQSEEComAPI_so
++r8q_fp_libbauthserver_so
++r8q_fp_libbauthtzcommon_so
++r8q_fp_libdiag_so
++r8q_fp_libdrmfs_so
++r8q_fp_libegis_fp_normal_sensor_test_so
++r8q_fp_libfloatingfeature_so
++r8q_fp_libgf_in_system_lib_so
++r8q_fp_libkeymaster4_so
++r8q_fp_libkeymaster4_1support_so
++r8q_fp_libkeymaster4support_so
++r8q_fp_libkeymaster_helper_so
++r8q_fp_libkeymaster_messages_so
++r8q_fp_libkeymaster_portable_so
++r8q_fp_libkeymasterdeviceutils_so
++r8q_fp_libkeymasterutils_so
++r8q_fp_libpuresoftkeymasterdevice_so
++r8q_fp_libqcbor_so
++r8q_fp_libqfp_sensortest_so
++r8q_fp_libqtikeymaster4_so
++r8q_fp_librpmb_so
++r8q_fp_libsecnativefeature_so
++r8q_fp_libskeymaster4device_so
++r8q_fp_libspcom_so
++r8q_fp_libsynaFpSensorTestNwd_so
++r8q_fp_vendor_qti_hardware_fingerprint_1_0_so
++r8q_fp_vendor_qti_hardware_qseecom_1_0_so
++r8q_fp_vendor_samsung_hardware_biometrics_fingerprint_3_0_so
+\ No newline at end of file
+diff --git a/fingerprint/vintf/android.hardware.biometrics.fingerprint.xml b/fingerprint/vintf/android.hardware.biometrics.fingerprint.xml
+new file mode 100644
+index 0000000..115dd7b
+--- /dev/null
++++ b/fingerprint/vintf/android.hardware.biometrics.fingerprint.xml
+@@ -0,0 +1,11 @@
++<manifest version="1.0" type="device">
++    <hal format="hidl">
++        <name>android.hardware.biometrics.fingerprint</name>
++        <transport>hwbinder</transport>
++        <version>2.1</version>
++        <interface>
++            <name>IBiometricsFingerprint</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
++</manifest>
+diff --git a/fingerprint/vintf/android.hardware.gatekeeper.xml b/fingerprint/vintf/android.hardware.gatekeeper.xml
+new file mode 100644
+index 0000000..541aa5b
+--- /dev/null
++++ b/fingerprint/vintf/android.hardware.gatekeeper.xml
+@@ -0,0 +1,11 @@
++<manifest version="1.0" type="device">
++    <hal format="hidl">
++        <name>android.hardware.gatekeeper</name>
++        <transport>hwbinder</transport>
++        <version>1.0</version>
++        <interface>
++            <name>IGatekeeper</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
++</manifest>
+diff --git a/fingerprint/vintf/android.hardware.keymaster.xml b/fingerprint/vintf/android.hardware.keymaster.xml
+new file mode 100644
+index 0000000..f2a9a1f
+--- /dev/null
++++ b/fingerprint/vintf/android.hardware.keymaster.xml
+@@ -0,0 +1,11 @@
++<manifest version="1.0" type="device">
++    <hal format="hidl">
++        <name>android.hardware.keymaster</name>
++        <transport>hwbinder</transport>
++        <version>4.0</version>
++        <interface>
++            <name>IKeymasterDevice</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
++</manifest>
+diff --git a/fingerprint/vintf/vendor.qti.hardware.qseecom.xml b/fingerprint/vintf/vendor.qti.hardware.qseecom.xml
+new file mode 100644
+index 0000000..556d33a
+--- /dev/null
++++ b/fingerprint/vintf/vendor.qti.hardware.qseecom.xml
+@@ -0,0 +1,11 @@
++<manifest version="1.0" type="device">
++    <hal format="hidl">
++        <name>vendor.qti.hardware.qseecom</name>
++        <transport>hwbinder</transport>
++        <version>1.0</version>
++        <interface>
++            <name>IQSEECom</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
++</manifest>
+diff --git a/lineage_r8q.mk b/lineage_r8q.mk
+index f72e346..bb33579 100644
+--- a/lineage_r8q.mk
++++ b/lineage_r8q.mk
+@@ -17,4 +17,26 @@ PRODUCT_NAME := lineage_r8q
+ PRODUCT_DEVICE := r8q
+ PRODUCT_BRAND := samsung
+ PRODUCT_MANUFACTURER := samsung
+-PRODUCT_MODEL := Galaxy S20 FE 5G
++PRODUCT_MODEL := SM-G780G
++
++# Hirumi: props originais SM-G780G (r8q) + assinatura Hirumi
++PRODUCT_DEFAULT_DEV_CERTIFICATE := build/make/target/product/security/releasekey
++PRODUCT_BUILD_PROP_OVERRIDES += \
++    BuildFingerprint=samsung/r8qxxx/r8q:13/TP1A.220624.014/G780GXXSHEYJ1:user/release-keys \
++    BuildDesc="r8qxxx-user 13 TP1A.220624.014 G780GXXSHEYJ1 release-keys" \
++    DeviceProduct=r8qxxx \
++    SystemName=r8qxxx
++
++# Hirumi: apps EvoX completos junto com GApps; galeria/navegador Google+EvoX juntos,
++# calculadora/calendario/relogio so EvoX, musica = Music (Eleven nao existe nesta tree)
++PRODUCT_PACKAGES += \
++    Gallery2 \
++    ExactCalculator \
++    Jelly \
++    Recorder \
++    Etar \
++    DeskClock \
++    Aperture \
++    Music \
++    DocumentsUI \
++    Launcher3QuickStepHirumisu
+diff --git a/overlays/overlay/frameworks/base/core/res/res/values/config.xml b/overlays/overlay/frameworks/base/core/res/res/values/config.xml
+index 878bef7..22fd2b4 100644
+--- a/overlays/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlays/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -8,6 +8,26 @@
+     <!-- Software navigation bar -->
+     <bool name="config_showNavigationBar">true</bool>
+ 
++    <!-- Fingerprint FOD optico sob a tela (autoria Hirumisu): sem
++         config_biometric_sensors o AuthService nao registra sensor HIDL
++         e o cadastro abre mas nao captura; sem config_udfps_sensor_props
++         o framework classifica o sensor como traseiro (REAR). -->
++    <string-array name="config_biometric_sensors" translatable="false">
++        <item>0:2:15</item>
++    </string-array>
++    <bool name="allow_test_udfps" translatable="false">true</bool>
++    <integer-array name="config_udfps_sensor_props" translatable="false">
++        <item>540</item>
++        <item>2120</item>
++        <item>110</item>
++    </integer-array>
++    <bool name="config_screen_off_udfps_enabled">true</bool>
++    <bool name="config_screen_off_udfps_default_on">false</bool>
++
++    <!-- Barra de navegacao visivel, 3 botoes por padrao -->
++    <integer name="config_navBarInteractionMode">0</integer>
++
++
+     <!-- Display brightness and auto-brightness -->
+     <integer name="config_screenBrightnessSettingMinimum">3</integer>
+     <item name="config_screenBrightnessSettingMinimumFloat" format="float" type="dimen">0.01176</item>
+diff --git a/overlays/overlay/frameworks/base/core/res/res/values/dimens.xml b/overlays/overlay/frameworks/base/core/res/res/values/dimens.xml
+index 084386e..30df9d5 100644
+--- a/overlays/overlay/frameworks/base/core/res/res/values/dimens.xml
++++ b/overlays/overlay/frameworks/base/core/res/res/values/dimens.xml
+@@ -13,4 +13,7 @@
+ 
+     <dimen name="rounded_corner_radius_top">32.0dip</dimen>
+     <dimen name="rounded_corner_radius_bottom">32.0dip</dimen>
++    <dimen name="navigation_bar_height">48dp</dimen>
++    <dimen name="navigation_bar_height_landscape">48dp</dimen>
++    <dimen name="navigation_bar_frame_height">@dimen/navigation_bar_height</dimen>
+ </resources>
+diff --git a/sepolicy/vendor/device.te b/sepolicy/vendor/device.te
+index d7bdc5f..e7d7d1d 100644
+--- a/sepolicy/vendor/device.te
++++ b/sepolicy/vendor/device.te
+@@ -2,3 +2,4 @@ type mhi_uci_device, dev_type;
+ type vendor_efs_block_device, dev_type;
+ type vendor_persist_block_device, dev_type;
+ type wwan_device, dev_type;
++type goodix_fp_device, dev_type;
+diff --git a/sepolicy/vendor/file.te b/sepolicy/vendor/file.te
+index 82c2868..1e8b7c1 100644
+--- a/sepolicy/vendor/file.te
++++ b/sepolicy/vendor/file.te
+@@ -6,3 +6,5 @@ type vendor_sysfs_bypass_charging, fs_type, sysfs_type;
+ type vendor_sysfs_ksm_pages_shared, fs_type, sysfs_type;
+ type vendor_sysfs_pcie, fs_type, sysfs_type;
+ type vendor_sysfs_usbc, fs_type, sysfs_type;
++type vendor_sysfs_fingerprint, fs_type, sysfs_type;
++type vendor_sysfs_lcd_panel, fs_type, sysfs_type;
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 0e3b512..619d86b 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -39,3 +39,8 @@
+ /sys/devices/platform/soc@0/9c0000\.geniqup/980000\.i2c/i2c-0/0-0036/max77705-battery\.[0-9]+\.auto/power_supply/max170xx_battery(/.*)?		u:object_r:sysfs_batteryinfo:s0
+ /sys/devices/platform/soc@0/9c0000\.geniqup/980000\.i2c/i2c-0/0-0069/power_supply/max77705-charger/wakeup[0-9]*(/.*)?			u:object_r:sysfs_wakeup:s0
+ /sys/devices/platform/soc@0/c263000\.thermal-sensor/wakeup[0-9]*(/.*)?									u:object_r:sysfs_wakeup:s0
++/dev/goodix_fp					u:object_r:goodix_fp_device:s0
++
++# Fingerprint FOD completo (autoria Hirumisu)
++/(vendor|system/vendor)/bin/hw/vendor\.samsung\.hardware\.biometrics\.fingerprint@3\.0-service	u:object_r:hal_fingerprint_default_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.qseecom@1\.0-service	u:object_r:hal_qseecom_default_exec:s0
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index fe99643..6ef476d 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -30,3 +30,7 @@ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0036/ma
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0066/wakeup					u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0069/power_supply/max77705-charger/wakeup	u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/a6f8800.usb/wakeup	u:object_r:sysfs_wakeup:s0
++
++# Fingerprint FOD (Goodix GW9558 + HBM, autoria Hirumisu)
++genfscon sysfs /class/fingerprint u:object_r:vendor_sysfs_fingerprint:s0
++genfscon sysfs /class/lcd u:object_r:vendor_sysfs_lcd_panel:s0
+diff --git a/sepolicy/vendor/hal_fingerprint_default.te b/sepolicy/vendor/hal_fingerprint_default.te
+new file mode 100644
+index 0000000..106646b
+--- /dev/null
++++ b/sepolicy/vendor/hal_fingerprint_default.te
+@@ -0,0 +1,18 @@
++# Fingerprint FOD Goodix GW9558 (autoria Hirumisu)
++allow hal_fingerprint_default goodix_fp_device:chr_file rw_file_perms;
++allow hal_fingerprint_default vendor_sysfs_fingerprint:dir r_dir_perms;
++allow hal_fingerprint_default vendor_sysfs_fingerprint:file rw_file_perms;
++allow hal_fingerprint_default vendor_sysfs_lcd_panel:dir r_dir_perms;
++allow hal_fingerprint_default vendor_sysfs_lcd_panel:file rw_file_perms;
++
++# Cadeia completa: HAL Samsung -> libbauthserver -> TA securefp via /dev/qseecom
++allow hal_fingerprint_default tee_device:chr_file rw_file_perms;
++allow hal_fingerprint_default firmware_mnt_file:dir r_dir_perms;
++allow hal_fingerprint_default firmware_mnt_file:file r_file_perms;
++allow hal_fingerprint_default vendor_data_file:dir create_dir_perms;
++allow hal_fingerprint_default vendor_data_file:file create_file_perms;
++allow hal_fingerprint_default efs_file:dir create_dir_perms;
++allow hal_fingerprint_default efs_file:file create_file_perms;
++allow hal_fingerprint_default hal_gatekeeper_default:binder call;
++allow hal_fingerprint_default hal_keymaster_default:binder call;
++allow hal_fingerprint_default tee:binder call;
+diff --git a/sepolicy/vendor/hal_qseecom_default.te b/sepolicy/vendor/hal_qseecom_default.te
+new file mode 100644
+index 0000000..1958026
+--- /dev/null
++++ b/sepolicy/vendor/hal_qseecom_default.te
+@@ -0,0 +1,6 @@
++type hal_qseecom_default, domain;
++type hal_qseecom_default_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_qseecom_default)
++allow hal_qseecom_default tee_device:chr_file rw_file_perms;
++allow hal_qseecom_default firmware_mnt_file:dir r_dir_perms;
++allow hal_qseecom_default firmware_mnt_file:file r_file_perms;
+diff --git a/sepolicy/vendor/tee.te b/sepolicy/vendor/tee.te
+new file mode 100644
+index 0000000..0ddabd0
+--- /dev/null
++++ b/sepolicy/vendor/tee.te
+@@ -0,0 +1,9 @@
++# qseecomd (blob vendor UN1CA) no dominio tee
++allow tee tee_device:chr_file rw_file_perms;
++allow tee firmware_mnt_file:dir r_dir_perms;
++allow tee firmware_mnt_file:file r_file_perms;
++allow tee vendor_data_file:dir create_dir_perms;
++allow tee vendor_data_file:file create_file_perms;
++allow tee efs_file:dir create_dir_perms;
++allow tee efs_file:file create_file_perms;
++allow tee hal_fingerprint_default:binder call;
+-- 
+2.43.0
+

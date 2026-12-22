@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="Mainline"
+          fetch="https://github.com/me-cafebabe-aosp-mainline"
+          revision="lineage-24.0" />
+
+  <remote name="vanadium-gitlab"
+          fetch="https://gitlab.com/" />
+
+  <remote name="vlw"
+          fetch="https://github.com/vlw"
+          revision="lineage-24.0" />
+
+  <!-- Core mainline -->
+  <project path="device/mainline/common" name="android_device_mainline_common" groups="mainline" remote="Mainline" />
+  <project path="hardware/mainline/common" name="android_hardware_mainline_common" groups="mainline" remote="Mainline" />
+  <project path="hardware/mainline/qcom" name="android_hardware_mainline_qcom" groups="mainline" remote="Mainline" />
+  <project path="kernel/mainline/configs" name="android_kernel_mainline_configs" groups="mainline" remote="Mainline" />
+  <project path="vendor/mainline" name="android_vendor_mainline" groups="mainline" remote="Mainline" />
+
+  <!-- Boot manager -->
+  <project path="prebuilts/bootmgr" name="android_prebuilts_bootmgr" groups="mainline" remote="Mainline" revision="master" />
+
+  <!-- Graphics and display -->
+  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" groups="mainline" remote="Mainline" />
+  <project path="external/libdisplay-info-upstream" name="android_external_libdisplay-info-upstream" groups="mainline" remote="Mainline" />
+  <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" groups="mainline" remote="Mainline" />
+  <project path="external/mesa" name="android_external_mesa" groups="mainline" remote="Mainline" />
+  <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" groups="mainline" remote="Mainline" />
+  <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" groups="mainline" remote="Mainline" />
+  <project path="packages/apps/DisplayModes" name="android_packages_apps_DisplayModes" groups="mainline" remote="Mainline" />
+
+  <!-- Dependencies -->
+  <project path="external/linux-firmware-mainline" name="android_external_linux-firmware-mainline" groups="mainline" remote="Mainline" />
+  <project path="external/libqrencode" name="android_external_libqrencode" groups="mainline" remote="Mainline" revision="master" />
+  <project path="external/mainline-hw-deps/alsa-lib" name="android_external_alsa-lib" groups="mainline" remote="Mainline" revision="lineage-24.0" />
+  <project path="external/mainline-hw-deps/alsa-ucm-conf" name="android_external_alsa-ucm-conf" groups="mainline" remote="Mainline" revision="lineage-24.0" />
+  <project path="external/mainline-hw-deps/glib" name="android_external_glib" groups="mainline" remote="Mainline" revision="main" />
+  <project path="external/mainline-hw-deps/libqmi" name="android_external_libqmi" groups="mainline" remote="Mainline" revision="main" />
+  <project path="external/mainline-hw-deps/libqrtr-glib" name="android_external_libqrtr-glib" groups="mainline" remote="Mainline" revision="main" />
+  <project path="external/mainline-hw-deps/libssc" name="android_external_libssc" groups="mainline" remote="Mainline" revision="main" />
+  <project path="external/mainline-hw-deps/protobuf-c" name="android_external_protobuf-c" groups="mainline" remote="Mainline" revision="master" />
+  <project path="hardware/sony/timekeep" name="android_hardware_sony_timekeep" groups="mainline" remote="Mainline" />
+
+  <!-- Telephony -->
+  <project path="external/dbus" name="android_external_dbus" remote="vlw" />
+  <project path="external/ModemManager" name="android_external_ModemManager" remote="vlw" />
+  <project path="hardware/mainline/mm-radio" name="android_hardware_mainline_mm-radio" remote="vlw" />
+
+  <!-- Device -->
+  <project path="device/mainline/qcom-common" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_mainline_qcom-common" remote="vanadium-gitlab" revision="lineage-24.0" />
+  <project path="device/samsung/r8q" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q" remote="vanadium-gitlab" revision="lineage-24.0" />
+  <project path="kernel/mainline/sm8250" name="vanadium-oss/sm8250/mainline/linux" remote="vanadium-gitlab" revision="lineage-24.0/7.4-rc5/r8q" />
+  <project path="vendor/samsung/r8q-firmware" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware" remote="vanadium-gitlab" revision="lineage-24.0" />
+</manifest>

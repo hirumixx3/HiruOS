@@ -1,0 +1,25 @@
+From 50e269d8fffc7e317f50027d86be3db096701770 Mon Sep 17 00:00:00 2001
+From: Hirumisu <hirumisu@r8q>
+Date: Sat, 19 Dec 2026 20:07:54 +0000
+Subject: [PATCH] gms: voltar NexusLauncherRelease como launcher padrao
+ (Hirumisu)
+
+---
+ gms_full.mk | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/gms_full.mk b/gms_full.mk
+index 1c2b7a1..115b4d6 100644
+--- a/gms_full.mk
++++ b/gms_full.mk
+@@ -166,6 +166,7 @@ PRODUCT_PACKAGES += \
+     GoogleFeedback \
+     GoogleServicesFramework \
+     MoseyApp \
++    NexusLauncherRelease \
+     PixelSearchPrebuilt_26.02.00 \
+     SetupWizardPixelPrebuilt_cd1a \
+     StorageManagerGoogle \
+-- 
+2.43.0
+

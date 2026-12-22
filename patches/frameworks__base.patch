@@ -1,0 +1,2313 @@
+# HiruOS patch: frameworks/base
+# base HEAD: 0b004afd2a8b1bd1c5bd706f70c08ae76c29ff42
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 25ee86022..a21f95732 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -362,7 +362,7 @@ constructor(
+                             val myUiStyle =
+                                 panelStyle == QsPanelStyle.MYUI ||
+                                     panelStyle == QsPanelStyle.HARMONY ||
+-                                    panelStyle == QsPanelStyle.ONEUI
++                                    (panelStyle == QsPanelStyle.ONEUI || panelStyle == QsPanelStyle.IOS)
+                             SideEffect { myUiQsStyle = myUiStyle }
+                             val oneUiStyle = panelStyle == QsPanelStyle.ONEUI
+                             SideEffect { oneUiQsStyle = oneUiStyle }
+@@ -1012,7 +1012,9 @@ constructor(
+                     }
+ 
+                 val BrightnessSlider: @Composable () -> Unit = {
+-                    if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI) {
++                    if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI ||
++                        LocalQsPanelStyle.current == QsPanelStyle.IOS
++                    ) {
+                         // The One UI pill of the panel, so the collapsed shade does not show the
+                         // stock slider and it keeps its shape as it moves into the panel.
+                         Element(
+@@ -1047,13 +1049,20 @@ constructor(
+                         // shade: as on ColorOS, its tiles only go in the expanded panel, which
+                         // is the control center of its own.
+                         val headerStyle = styledHeaderStyle()
++                        val ccBlockedQqs = rememberHiruCcBlocked()
+                         if (headerStyle != null) {
+                             // As with ColorOS, the notifications side of the dual shade has no
+                             // quick settings, only the slim header above it.
+                             if (!dualShadeLayout) {
+                                 PanelStyleHeader(headerStyle, title = false)
+                             }
+-                        } else if (!LocalColorOSQsStyle.current) {
++                        } else if (
++                            !LocalColorOSQsStyle.current &&
++                                (LocalQsPanelStyle.current != QsPanelStyle.IOS || ccBlockedQqs)
++                        ) {
++                            // The iOS style has no collapsed quick settings either: the
++                            // notifications side of the split shade is notifications only,
++                            // and the control center is the expanded panel, as on iOS.
+                             QuickQuickSettingsLayout(
+                                 brightness =
+                                     if (viewModel.brightnessInGrid) { {} } else BrightnessSlider,
+@@ -1238,7 +1247,9 @@ constructor(
+             // scroller, as the toolbar of AOSP's dual shade does, instead of at the end.
+             val topEditButton =
+                 dualShadeLayout &&
+-                    (headerStyle != null || LocalQsPanelStyle.current == QsPanelStyle.ONEUI)
++                    (headerStyle != null ||
++                        LocalQsPanelStyle.current == QsPanelStyle.ONEUI ||
++                        LocalQsPanelStyle.current == QsPanelStyle.IOS)
+             if (viewModel.isQsEnabled && (headerStyle != null || topEditButton)) {
+                 // Under the expanded shade header, where the scroller would start the panel.
+                 Box(
+@@ -1416,6 +1427,9 @@ constructor(
+                                         end = qsHorizontalMargin(),
+                                     )
+                         ) {
++                            // HiruOS: central iOS nunca compõe atrás do keyguard
++                            // nem com kill-switch; bloqueada, cai no painel stock.
++                            val ccBlocked = rememberHiruCcBlocked()
+                             if (LocalColorOSQsStyle.current) {
+                                 // What is left of the scroller under the header and the padding
+                                 // around the panel, for the panel to size itself to.
+@@ -1565,6 +1579,35 @@ constructor(
+                                     )
+                                     if (!topEditButton) StyledPanelEditButton()
+                                 }
++                            } else if (LocalQsPanelStyle.current == QsPanelStyle.IOS && !ccBlocked) {
++                                val largeTiles by
++                                    viewModel.quickQuickSettingsViewModel.iconTilesViewModel
++                                        .largeTiles
++                                        .collectAsStateWithLifecycle()
++                                Column {
++                                    // HiruOS: gate de keyguard/kill-switch fica no
++                                    // branch (ccBlocked); aqui só compõe expandido.
++                                    if (viewModel.isQsVisibleAndAnyShadeExpanded) {
++                                    IosControlCenterPanel(
++                                        tiles = containerViewModel.tileGridViewModel.tileViewModels,
++                                        largeTileSpecs = largeTiles.map { it.spec }.toSet(),
++                                        brightnessViewModel =
++                                            containerViewModel.brightnessSliderViewModel,
++                                        mediaViewModelFactory = viewModel.mediaViewModelFactory,
++                                        mediaBehavior = viewModel.qsMediaUiBehavior,
++                                        showMedia = viewModel.qsMediaVisible,
++                                        interactive = viewModel.isQsVisibleAndAnyShadeExpanded,
++                                        onPowerMenu = {
++                                            viewModel.footerActionsViewModel.onPowerMenuClick(
++                                                com.android.systemui.animation.Expandable(
++                                                    mutableSetOf()
++                                                )
++                                            )
++                                        },
++                                    )
++                                    }
++                                    if (!topEditButton) StyledPanelEditButton()
++                                }
+                             } else if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI) {
+                                 val largeTiles by
+                                     viewModel.quickQuickSettingsViewModel.iconTilesViewModel
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
+index 3724e9cf3..10fdb942c 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
+@@ -6,6 +6,7 @@
+ package com.android.systemui.qs.panels.data.repository
+ 
+ import android.content.Context
++import android.content.om.OverlayManager
+ import android.os.UserHandle
+ import android.provider.Settings
+ import com.android.systemui.dagger.SysUISingleton
+@@ -52,13 +53,13 @@ constructor(
+     /** The selected [QsPanelStyle]. */
+     val style: StateFlow<QsPanelStyle> =
+         systemSettings
+-            .intSetting(Settings.System.QS_PANEL_STYLE, 0)
++            .intSetting(Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value)
+             .map { QsPanelStyle.of(it) }
+             .distinctUntilChanged()
+             .stateIn(
+                 scope,
+                 SharingStarted.Eagerly,
+-                QsPanelStyle.of(readInt(Settings.System.QS_PANEL_STYLE, 0)),
++                QsPanelStyle.of(readInt(Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value)),
+             )
+ 
+     /** The look of the Remix panel style, a [QsStyle]. */
+@@ -100,6 +101,44 @@ constructor(
+             )
+ 
+     init {
++        // HiruOS: factory default is the iOS control center with split shade.
++        // Migrate once so a persisted stock style from an older build cannot win.
++        try {
++            val resolver = context.contentResolver
++            if (Settings.System.getInt(resolver, "hiruos_qs_migrated_v14", 0) != 1) {
++                Settings.System.putInt(resolver, "hiruos_qs_migrated_v14", 1)
++                Settings.System.putInt(resolver, Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value)
++                Settings.System.putInt(resolver, Settings.System.QS_DUAL_SHADE, 1)
++                Settings.Secure.putInt(resolver, Settings.Secure.DUAL_SHADE, 1)
++                // HiruOS: iOS central is liquid glass - blur backdrop,
++                // refraction rim and iOS capsule sliders on by default.
++                Settings.Secure.putInt(resolver, "liquid_glass", 1)
++                Settings.Secure.putInt(resolver, "liquid_glass_slider_style", 1)
++                Settings.Secure.putInt(resolver, "qs_blur_enabled", 1)
++            }
++            // HiruOS 1.3: padrao OneUI na barra de navegacao e formato Samsung
++            // nos icones, uma vez so (depois vale a escolha no seletor).
++            if (Settings.System.getInt(resolver, "hiruos_overlay_migrated_v14", 0) != 1) {
++                Settings.System.putInt(resolver, "hiruos_overlay_migrated_v14", 1)
++                val om = context.getSystemService(OverlayManager::class.java)
++                // Only touch an overlay that exists and is not already on:
++                // re-enabling fires a config change that restarts SystemUI.
++                for (pkg in listOf(
++                    "com.android.system.navbar.oneui",
++                    "com.android.theme.icon.samsung",
++                )) {
++                    try {
++                        val info = om?.getOverlayInfo(pkg, UserHandle.SYSTEM)
++                        if (info != null && !info.isEnabled) {
++                            om.setEnabledExclusiveInCategory(pkg, UserHandle.SYSTEM)
++                        }
++                    } catch (e: Exception) {
++                    }
++                }
++            }
++        } catch (e: Exception) {
++            // Defaults in the flows above still apply.
++        }
+         scope.launch {
+             systemSettings.stringSetting(QsTweaksCodec.SETTING).collect { saved ->
+                 // An unsaved edit is newer than what the setting holds.
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
+index 2b9027dea..57fdb6653 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
+@@ -25,7 +25,10 @@ enum class QsPanelStyle(val value: Int) {
+     HARMONY(6),
+ 
+     /** The One UI Quick Panel layout ported from PenguinOS. */
+-    ONEUI(7);
++    ONEUI(7),
++
++    /** The iOS-style Control Center, HiruOS default. */
++    IOS(8);
+ 
+     companion object {
+         fun of(value: Int): QsPanelStyle = entries.firstOrNull { it.value == value } ?: DEFAULT
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+index 7112093b1..15551a6bc 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+@@ -1034,7 +1034,7 @@ private fun rememberObservedQsPanelStyle(): QsPanelStyle {
+         return try {
+             QsPanelStyle.of(
+                 Settings.System.getIntForUser(
+-                    contentResolver, Settings.System.QS_PANEL_STYLE, 0,
++                    contentResolver, Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value,
+                     UserHandle.USER_CURRENT
+                 )
+             )
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java b/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
+index 0bae918fd..c9ae77645 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
+@@ -42,6 +42,11 @@ import javax.inject.Inject;
+ /**
+  * Splits the unlocked shade into a notifications panel and a quick settings panel, opened from
+  * either side of the status bar and switched with a horizontal swipe.
++ *
++ * <p>HiruOS: the split shade is the default panel, notifications on one side and the control
++ * center on the other. It is on unless {@link Settings.System#QS_DUAL_SHADE} was explicitly set
++ * to 0, so a fresh install (or a dirty flash that never touched the setting) gets the split
++ * panel with no setup, and the Evolver shade-layout choice still turns it off.
+  */
+ @SysUISingleton
+ public class DualShadeController implements TunerService.Tunable, Dumpable {
+@@ -111,7 +116,7 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
+     public void onTuningChanged(String key, String newValue) {
+         if (DUAL_SHADE.equals(key)) {
+             boolean wasActive = isActive();
+-            mEnabled = TunerService.parseIntegerSwitch(newValue, false);
++            mEnabled = TunerService.parseIntegerSwitch(newValue, true);
+             onActiveMaybeChanged(wasActive);
+         } else if (QS_SWIPE_AREA.equals(key)) {
+             mQsSwipeArea = clampSwipeArea(TunerService.parseInteger(newValue, mDefaultQsSwipeArea));
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
+index 41e6b0163..f1ae1442a 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
+@@ -53,6 +53,9 @@ object ShadeColors {
+     /** Value of [Settings.System.QS_PANEL_STYLE] for the ColorOS panel. */
+     private const val QS_PANEL_STYLE_COLOROS = 2
+ 
++    /** Value of [Settings.System.QS_PANEL_STYLE] for the iOS panel, the HiruOS default. */
++    private const val QS_PANEL_STYLE_IOS = 8
++
+     /** Value of [Settings.System.QS_PANEL_STYLE] for the Nothing panel. */
+     private const val QS_PANEL_STYLE_NOTHING = 3
+ 
+@@ -97,14 +100,14 @@ object ShadeColors {
+      * notification layer of its own. Without blur the opaque panel of the shade color style stays.
+      */
+     private fun glassShade(context: Context, blurSupported: Boolean): Boolean =
+-        blurSupported && (LiquidGlass.isEnabled(context) || isColorOSPanel(context))
++        blurSupported && (LiquidGlass.isEnabled(context) || isGlassPanel(context))
+ 
+     /**
+      * Whether the ColorOS shade owns the shade. Its glass is drawn behind the whole shade by the
+      * scrim behind, so nothing is laid over it, not even the Liquid Glass dim.
+      */
+     private fun colorOsGlass(context: Context, blurSupported: Boolean): Boolean =
+-        blurSupported && isColorOSPanel(context)
++        blurSupported && isGlassPanel(context)
+ 
+     @JvmStatic
+     fun shadePanel(context: Context, blurSupported: Boolean, withScrim: Boolean): Int {
+@@ -278,11 +281,22 @@ object ShadeColors {
+             ) == NOTHING_COLOR_STYLE_FLAT
+     }
+ 
+-    /** The ColorOS panel with the Shade part of the COS experience, which draws its glass. */
+-    private fun isColorOSPanel(context: Context): Boolean =
+-        Settings.System.getIntForUser(
+-            context.contentResolver, Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT
+-        ) == QS_PANEL_STYLE_COLOROS && CosFeatures.isOn(context, CosFeature.Shade)
++    /**
++     * A panel that draws its own glass over the blurred backdrop: the ColorOS panel with the
++     * Shade part of the COS experience, or the iOS panel (the HiruOS default, so an unset
++     * setting counts as it).
++     */
++    private fun isGlassPanel(context: Context): Boolean {
++        val style =
++            Settings.System.getIntForUser(
++                context.contentResolver,
++                Settings.System.QS_PANEL_STYLE,
++                QS_PANEL_STYLE_IOS,
++                UserHandle.USER_CURRENT,
++            )
++        return style == QS_PANEL_STYLE_IOS ||
++            (style == QS_PANEL_STYLE_COLOROS && CosFeatures.isOn(context, CosFeature.Shade))
++    }
+ 
+     private fun invalidateStyle() {
+         styleGeneration++
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+index 270ba007a..43b6229c8 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+@@ -235,6 +235,9 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     /** Value of {@link Settings.System#QS_PANEL_STYLE} for the ColorOS panel. */
+     private static final int QS_PANEL_STYLE_COLOROS = 2;
+ 
++    /** Value of {@link Settings.System#QS_PANEL_STYLE} for the iOS panel, the HiruOS default. */
++    private static final int QS_PANEL_STYLE_IOS = 8;
++
+     /** The pale veil over the light ColorOS shade glass, which keeps dark text readable on it. */
+     private static final int COLOROS_LIGHT_SHADE_VEIL = 0x59F0F2F7;
+     /** The Liquid Glass settings that change the shade colors, see ShadeColors. */
+@@ -1823,7 +1826,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     }
+ 
+     private int getShadePanelColor() {
+-        if (isColorOSBackdrop()) {
++        if (isGlassBackdrop()) {
+             // The scrim behind draws the ColorOS glass itself, see updateColorOSGlass(), and a
+             // color on top of it would only dim it.
+             return Color.TRANSPARENT;
+@@ -1840,7 +1843,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     private void updateColorOSGlass() {
+         if (mScrimBehind == null) return;
+         final boolean glass = (mState == ScrimState.UNLOCKED || mState == ScrimState.SHADE_LOCKED)
+-                && isColorOSBackdrop();
++                && isGlassBackdrop();
+         if (!glass) {
+             mScrimBehind.setGlass(0, 0);
+         } else if (isNightMode()) {
+@@ -1852,15 +1855,22 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     }
+ 
+     /**
+-     * Whether the shade has the ColorOS glass behind it: the ColorOS panel style with the Shade
+-     * part of the COS experience, and shade blur that can be used.
++     * Whether the shade has the glass behind it: the ColorOS panel style with the Shade part of
++     * the COS experience, or the iOS panel style (the HiruOS default, so an unset setting counts
++     * as it), and shade blur that can be used. Both sides of the split shade share the blur.
+      */
+-    private boolean isColorOSBackdrop() {
+-        return Flags.notificationShadeBlur() && isShadeBlurCurrentlySupported()
+-                && Settings.System.getIntForUser(mContext.getContentResolver(),
+-                        Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT)
+-                        == QS_PANEL_STYLE_COLOROS
+-                && CosFeatures.isOn(mContext, CosFeature.Shade);
++    private boolean isGlassBackdrop() {
++        if (!Flags.notificationShadeBlur() || !isShadeBlurCurrentlySupported()) {
++            return false;
++        }
++        final int style = Settings.System.getIntForUser(mContext.getContentResolver(),
++                Settings.System.QS_PANEL_STYLE, QS_PANEL_STYLE_IOS, UserHandle.USER_CURRENT);
++        // HiruOS: iOS glass only unlocked; on the locked shade the stock
++        // scrim stays, so keyguard never depends on the blur backdrop.
++        return (style == QS_PANEL_STYLE_IOS && mState != ScrimState.SHADE_LOCKED
++                        && mState != ScrimState.KEYGUARD)
++                || (style == QS_PANEL_STYLE_COLOROS
++                        && CosFeatures.isOn(mContext, CosFeature.Shade));
+     }
+ 
+     private boolean isNightMode() {
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt
+new file mode 100644
+index 000000000..39bf44479
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt
+@@ -0,0 +1,1951 @@
++/*
++ * Copyright (C) 2026 Hirumisu — HiruOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.qs.composefragment
++
++import android.app.KeyguardManager
++import android.app.NotificationManager
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.database.ContentObserver
++import android.graphics.Paint
++import android.graphics.RuntimeShader
++import android.media.AudioManager
++import android.net.wifi.WifiManager
++import android.os.BatteryManager
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.os.UserHandle
++import android.provider.AlarmClock
++import android.provider.MediaStore
++import android.provider.Settings
++import android.telephony.TelephonyManager
++import android.service.quicksettings.Tile
++import androidx.compose.animation.AnimatedContent
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.RepeatMode
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.slideInVertically
++import androidx.compose.animation.slideOutVertically
++import androidx.compose.animation.togetherWith
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.combinedClickable
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.gestures.detectVerticalDragGestures
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.rounded.VolumeOff
++import androidx.compose.material.icons.automirrored.rounded.VolumeUp
++import androidx.compose.material.icons.rounded.Add
++import androidx.compose.material.icons.rounded.Check
++import androidx.compose.material.icons.rounded.MusicNote
++import androidx.compose.material.icons.rounded.PowerSettingsNew
++import androidx.compose.material3.Icon as MaterialIcon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableFloatStateOf
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.graphics.nativeCanvas
++import androidx.compose.ui.graphics.painter.Painter
++import androidx.compose.ui.graphics.vector.rememberVectorPainter
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.lifecycle.compose.LifecycleStartEffect
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.systemui.brightness.domain.model.GammaBrightness
++import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
++import com.android.systemui.brightness.ui.viewmodel.Drag
++import com.android.systemui.common.shared.model.Icon
++import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
++import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
++import com.android.systemui.qs.panels.ui.compose.TileListener
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
++import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
++import com.android.systemui.qs.shared.style.glassPress
++import com.android.systemui.qs.shared.style.glassRim
++import com.android.systemui.res.R
++import com.android.systemui.util.policy.PolicyRestriction
++import kotlin.math.roundToInt
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
++
++/*
++ * HiruOS 1.5 — central de controle nativa replicando a geometria do módulo
++ * ControlCenter 3.85 (spec em ~/workspace/proactivity/controlcenter_exact/SPEC.md):
++ * frame de 393pt, grade 4x8, célula 68.43pt, gap 10.37pt, pitch 78.80pt,
++ * margem lateral 44.085pt, platter raio 28.35pt, vidro branco 16% (#29FFFFFF)
++ * sobre o blur da shade, layout padrão da página 1. O fator pt é
++ * larguraDoPainel/393, então a proporção é exata em qualquer largura
++ * (painel dividido: encolhe proporcionalmente, como a spec prevê).
++ * 1.5: chrome +/power, status row própria, caption (toast de texto no topo),
++ * trilho de páginas à direita com páginas 2 (mídia grande + barra 4x1) e 3
++ * (conectividade em lista), edit mode (jiggle + ocultar/restaurar extras,
++ * persistido) e rim/lens AGSL por SDF sobre o blur da shade (refração com
++ * amostragem de backdrop é desligada por padrão no módulo, glass_refract=0).
++ * Não portado: painéis expandidos de long-press, arrastar/redimensionar no
++ * edit mode e galeria de adição. Gate: não compõe com keyguard travado nem
++ * com o kill-switch hiruos_cc_kill (fallback = painel stock).
++ */
++private object Cc {
++    const val FRAME_W = 393f
++    const val CELL = 68.43f
++    const val GAP = 10.37f
++    const val PITCH = 78.80f
++    const val GRID_LEFT = 44.085f
++    const val PLATTER_R = 28.35f
++
++    fun span(n: Int) = n * CELL + (n - 1) * GAP
++}
++
++/** Escala pt->dp do painel atual. */
++private class CcScale(val pt: Float) {
++    fun d(v: Float): Dp = (v * pt).dp
++    fun cellX(col: Int): Dp = d(Cc.GRID_LEFT + col * Cc.PITCH)
++    fun cellY(row: Int): Dp = d(row * Cc.PITCH)
++}
++
++private val CcGlass = Color(0x29FFFFFF)
++private val CcDiscOff = Color(0x28FFFFFF)
++private val CcSelected = Color(0xF8FFFFFF)
++private val CcSliderFill = Color(0xFFF9F7F8)
++private val CcTextSecondary = Color(0x99FFFFFF)
++private val CcBlue = Color(0xFF0088FF)
++private val CcConnBlue = Color(0xFF1284FD)
++private val CcConnGreen = Color(0xFF3DC45F)
++private val CcOrange = Color(0xFFFE983D)
++private val CcRed = Color(0xFFFF383C)
++private val CcRedOnWhite = Color(0xFFFA535A)
++private val CcIndigo = Color(0xFF5B4FF5)
++private val CcSun = Color(0xFFFFC801)
++private val CcSpeaker = Color(0xFF00C0E7)
++
++/** Cor do glifo sobre o fundo branco de um toggle ligado (spec §9/§13). */
++private fun ccGlyphColor(spec: String): Color =
++    when (spec) {
++        "airplane" -> CcOrange
++        "wifi", "internet", "bt", "cell", "nfc", "cast", "location" -> Color(0xFF56AEFE)
++        "rotation", "dnd", "focus", "record", "mic_modes" -> CcRedOnWhite
++        "dark" -> CcIndigo
++        "battery", "saver" -> Color(0xFFFFCC00)
++        "hotspot", "qr_code_scanner", "wallet" -> Color(0xFF30D158)
++        "night", "nightlight" -> CcOrange
++        else -> CcBlue
++    }
++
++/** Cor de preenchimento do disco de conectividade ligado (spec §7). */
++private fun ccConnColor(spec: String): Color =
++    when (spec) {
++        "airplane" -> CcOrange
++        "cell", "hotspot" -> CcConnGreen
++        else -> CcConnBlue
++    }
++
++@Composable
++private fun CcListenTo(tiles: List<TileViewModel>) {
++    var listening by remember { mutableStateOf(false) }
++    LifecycleStartEffect(Unit) {
++        listening = true
++        onStopOrDispose { listening = false }
++    }
++    TileListener(tiles) { listening }
++}
++
++@Composable
++private fun Modifier.ccGlass(corner: Dp): Modifier =
++    clip(RoundedCornerShape(corner)).background(CcGlass)
++        .ccLiquidGlass(corner)
++        .glassRim(RoundedCornerShape(corner), 0.55f)
++
++/**
++ * Liquid glass AGSL (spec §5.2): SDF do shape arredondado, rim direcional
++ * com luz de cima, banda de refração na borda (lens) e ring escuro edge27.
++ * Desenha sobre o vidro branco 16% + blur da shade; sem RuntimeShader
++ * (API<33 ou falha) cai no rim em gradiente do glassRim.
++ */
++private val ccGlassShader: RuntimeShader? by lazy {
++    if (Build.VERSION.SDK_INT < 33) null
++    else runCatching { RuntimeShader(CC_GLASS_AGSL) }.getOrNull()
++}
++
++private const val CC_GLASS_AGSL = """
++uniform float2 iResolution;
++uniform float iRadius;
++uniform float iStrength;
++float sdRoundBox(float2 p, float2 b, float r) {
++    float2 q = abs(p) - b + r;
++    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
++}
++half4 main(float2 fragCoord) {
++    float2 half_ = iResolution * 0.5;
++    float r = min(iRadius, min(half_.x, half_.y));
++    float d = sdRoundBox(fragCoord - half_, half_, r);
++    float edge = 1.0 - smoothstep(-10.0, 0.0, d);
++    float band = smoothstep(-14.0, -2.0, d) * (1.0 - smoothstep(-2.0, 0.0, d));
++    float2 n = normalize(fragCoord - half_ + float2(0.001));
++    float light = clamp(0.55 - n.y * 0.75, 0.0, 1.3);
++    float rim = edge * light * 0.38;
++    float lens = band * (0.10 + 0.16 * light);
++    float ring = smoothstep(-1.6, -0.4, d) * 0.16;
++    float a = clamp((rim + lens) * iStrength, 0.0, 0.75);
++    half3 col = half3(1.0) * a - half3(ring);
++    return half4(col, a + ring);
++}
++"""
++
++private fun Modifier.ccLiquidGlass(corner: Dp): Modifier = drawWithContent {
++    drawContent()
++    val shader = ccGlassShader ?: return@drawWithContent
++    runCatching {
++        shader.setFloatUniform("iResolution", size.width, size.height)
++        shader.setFloatUniform("iRadius", corner.toPx())
++        shader.setFloatUniform("iStrength", 1f)
++        val paint = Paint().apply { this.shader = shader }
++        drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
++    }
++}
++
++/** Jiggle do edit mode (spec §12): rotação leve em loop enquanto edita. */
++@Composable
++private fun Modifier.ccJiggle(editing: Boolean): Modifier {
++    if (!editing) return this
++    val transition = rememberInfiniteTransition(label = "CcJiggle")
++    val angle by transition.animateFloat(
++        initialValue = -1.1f,
++        targetValue = 1.1f,
++        animationSpec = infiniteRepeatable(tween(160), RepeatMode.Reverse),
++        label = "CcJiggleAngle",
++    )
++    return graphicsLayer { rotationZ = angle }
++}
++
++/**
++ * Painel completo (spec §10): chrome +/power, status row própria (ou caption
++ * do último controle tocado), páginas 1/2/3 com trilho de glifos à direita e
++ * edit mode pelo botão +. Não compõe atrás do keyguard: quem chama usa
++ * [rememberHiruCcBlocked] e cai no painel stock.
++ */
++@Composable
++fun IosControlCenterPanel(
++    tiles: List<TileViewModel>,
++    largeTileSpecs: Set<String>,
++    brightnessViewModel: BrightnessSliderViewModel,
++    mediaViewModelFactory: MediaViewModel.Factory,
++    mediaBehavior: MediaUiBehavior,
++    showMedia: Boolean,
++    modifier: Modifier = Modifier,
++    interactive: Boolean = true,
++    onPowerMenu: () -> Unit = {},
++) {
++    val context = LocalContext.current
++    var page by remember { mutableIntStateOf(0) }
++    var editing by remember { mutableStateOf(false) }
++    var caption by remember { mutableStateOf<String?>(null) }
++    var captionSeq by remember { mutableIntStateOf(0) }
++    val onCaption: (String) -> Unit = { caption = it; captionSeq++ }
++    LaunchedEffect(captionSeq) {
++        if (captionSeq > 0) {
++            delay(2000)
++            caption = null
++        }
++    }
++    var hiddenSpecs by remember {
++        mutableStateOf(
++            Settings.Secure.getString(context.contentResolver, CC_HIDDEN_SETTING)
++                ?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
++        )
++    }
++    fun setHidden(next: Set<String>) {
++        hiddenSpecs = next
++        runCatching {
++            Settings.Secure.putString(
++                context.contentResolver, CC_HIDDEN_SETTING, next.joinToString(",")
++            )
++        }
++    }
++
++    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
++        val s = CcScale(maxWidth.value / Cc.FRAME_W)
++        Box(Modifier.fillMaxWidth()) {
++            Column(Modifier.fillMaxWidth()) {
++                CcChrome(
++                    s = s,
++                    editing = editing,
++                    interactive = interactive,
++                    onEditToggle = {
++                        editing = !editing
++                        onCaption(if (editing) "Editar controles" else "Concluído")
++                    },
++                    onPower = onPowerMenu,
++                    onCaption = onCaption,
++                )
++                CcStatusOrCaption(s = s, caption = caption)
++                AnimatedContent(
++                    targetState = page,
++                    transitionSpec = {
++                        val dir = if (targetState > initialState) 1 else -1
++                        (slideInVertically(tween(300)) { dir * it / 3 } + fadeIn(tween(300)))
++                            .togetherWith(
++                                slideOutVertically(tween(300)) { -dir * it / 3 } +
++                                    fadeOut(tween(300))
++                            )
++                    },
++                    label = "CcPages",
++                ) { current ->
++                    when (current) {
++                        1 -> CcPageMedia(
++                            s = s,
++                            mediaViewModelFactory = mediaViewModelFactory,
++                            mediaBehavior = mediaBehavior,
++                            showMedia = showMedia,
++                            interactive = interactive,
++                        )
++                        2 -> CcPageConnectivity(
++                            tiles = tiles,
++                            s = s,
++                            interactive = interactive,
++                            onCaption = onCaption,
++                        )
++                        else -> CcPageOne(
++                            tiles = tiles,
++                            largeTileSpecs = largeTileSpecs,
++                            brightnessViewModel = brightnessViewModel,
++                            mediaViewModelFactory = mediaViewModelFactory,
++                            mediaBehavior = mediaBehavior,
++                            showMedia = showMedia,
++                            interactive = interactive,
++                            onCaption = onCaption,
++                            editing = editing,
++                            hiddenSpecs = hiddenSpecs,
++                            onHideExtra = { spec -> setHidden(hiddenSpecs + spec) },
++                        )
++                    }
++                }
++                if (editing && hiddenSpecs.isNotEmpty()) {
++                    Box(
++                        Modifier.offset(s.cellX(0), s.d(8f))
++                            .size(s.d(Cc.span(2)), s.d(40f))
++                            .ccGlass(s.d(20f))
++                            .combinedClickable(
++                                onClick = { setHidden(emptySet()) },
++                                onLongClick = {},
++                            ),
++                        contentAlignment = Alignment.Center,
++                    ) {
++                        Text(
++                            text = "Restaurar ocultos (${hiddenSpecs.size})",
++                            color = Color.White,
++                            fontSize = (13.69f * s.pt).sp,
++                            fontWeight = FontWeight.SemiBold,
++                        )
++                    }
++                    Spacer(Modifier.height(s.d(16f)))
++                }
++            }
++            CcPageRail(
++                s = s,
++                page = page,
++                interactive = interactive,
++                onPage = { page = it },
++                modifier = Modifier.align(Alignment.CenterEnd),
++            )
++        }
++    }
++}
++
++private const val CC_HIDDEN_SETTING = "hiruos_cc_hidden"
++private const val CC_KILL_SETTING = "hiruos_cc_kill"
++
++/**
++ * Gate do painel: true com keyguard travado ou kill-switch ligado
++ * (`settings put secure hiruos_cc_kill 1`). Quem chama cai no painel stock,
++ * então a central nunca compõe atrás da tela de bloqueio.
++ */
++@Composable
++fun rememberHiruCcBlocked(): Boolean {
++    val context = LocalContext.current
++    fun read(): Boolean {
++        val keyguard = context.getSystemService(KeyguardManager::class.java)
++        val kill = Settings.Secure.getInt(
++            context.contentResolver, CC_KILL_SETTING, 0
++        ) != 0
++        return kill || keyguard?.isKeyguardLocked == true
++    }
++    var blocked by remember { mutableStateOf(read()) }
++    DisposableEffect(context) {
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(c: Context, i: Intent) {
++                blocked = read()
++            }
++        }
++        val filter = IntentFilter().apply {
++            addAction(Intent.ACTION_USER_PRESENT)
++            addAction(Intent.ACTION_SCREEN_OFF)
++            addAction(Intent.ACTION_SCREEN_ON)
++        }
++        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
++        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
++            override fun onChange(selfChange: Boolean) {
++                blocked = read()
++            }
++        }
++        context.contentResolver.registerContentObserver(
++            Settings.Secure.getUriFor(CC_KILL_SETTING), false, observer,
++            UserHandle.USER_ALL,
++        )
++        onDispose {
++            runCatching { context.unregisterReceiver(receiver) }
++            runCatching { context.contentResolver.unregisterContentObserver(observer) }
++        }
++    }
++    // Rede de segurança: desbloqueio sem broadcast (ex.: swipe) libera em <1s.
++    LaunchedEffect(blocked) {
++        while (blocked) {
++            delay(700)
++            blocked = read()
++        }
++    }
++    return blocked
++}
++
++/** Chrome (spec §10): + (editar) e power, círculos ⌀28,3 em (51,16)/(341,84). */
++@Composable
++private fun CcChrome(
++    s: CcScale,
++    editing: Boolean,
++    interactive: Boolean,
++    onEditToggle: () -> Unit,
++    onPower: () -> Unit,
++    onCaption: (String) -> Unit,
++) {
++    Box(Modifier.fillMaxWidth().height(s.d(64f))) {
++        Box(
++            Modifier.offset(s.d(51.16f - 14.15f), s.d(36.49f - 14.15f))
++                .size(s.d(28.3f))
++                .glassPress()
++                .clip(CircleShape)
++                .background(Color(0x27FFFFFF))
++                .ccLiquidGlass(s.d(14.15f))
++                .semantics { contentDescription = "Editar" }
++                .then(
++                    if (interactive) Modifier.combinedClickable(
++                        onClick = onEditToggle, onLongClick = {},
++                    ) else Modifier
++                ),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                imageVector = if (editing) Icons.Rounded.Check else Icons.Rounded.Add,
++                contentDescription = null,
++                tint = Color.White,
++                modifier = Modifier.size(s.d(16f)),
++            )
++        }
++        Box(
++            Modifier.offset(s.d(341.84f - 14.15f), s.d(36.49f - 14.15f))
++                .size(s.d(28.3f))
++                .glassPress()
++                .clip(CircleShape)
++                .background(Color(0x27FFFFFF))
++                .ccLiquidGlass(s.d(14.15f))
++                .semantics { contentDescription = "Energia" }
++                .then(
++                    if (interactive) Modifier.combinedClickable(
++                        onClick = { onCaption("Segure para desligar") },
++                        onLongClick = onPower,
++                    ) else Modifier
++                ),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                imageVector = Icons.Rounded.PowerSettingsNew,
++                contentDescription = null,
++                tint = Color.White,
++                modifier = Modifier.size(s.d(15f)),
++            )
++        }
++    }
++}
++
++/**
++ * Status row própria (spec §10) ou caption do controle tocado (spec §9):
++ * operadora à esquerda; avião/lua/silencioso/wifi, % e bateria à direita.
++ */
++@Composable
++private fun CcStatusOrCaption(s: CcScale, caption: String?) {
++    val context = LocalContext.current
++    var batteryPct by remember { mutableIntStateOf(-1) }
++    var airplane by remember { mutableStateOf(false) }
++    var silent by remember { mutableStateOf(false) }
++    var dnd by remember { mutableStateOf(false) }
++    var wifiOn by remember { mutableStateOf(false) }
++    fun refresh() {
++        runCatching {
++            val sticky = context.registerReceiver(
++                null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
++            )
++            val level = sticky?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
++            val scale = sticky?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
++            batteryPct = if (level >= 0 && scale > 0) level * 100 / scale else -1
++        }
++        airplane = Settings.Global.getInt(
++            context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0
++        ) != 0
++        val audio = context.getSystemService(AudioManager::class.java)
++        silent = audio?.ringerMode == AudioManager.RINGER_MODE_SILENT
++        val nm = context.getSystemService(NotificationManager::class.java)
++        dnd = nm != null &&
++            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
++            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
++        wifiOn = runCatching {
++            context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
++        }.getOrDefault(false)
++    }
++    DisposableEffect(context) {
++        refresh()
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(c: Context, i: Intent) = refresh()
++        }
++        val filter = IntentFilter().apply {
++            addAction(Intent.ACTION_BATTERY_CHANGED)
++            addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
++            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
++            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
++            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
++        }
++        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
++        onDispose { runCatching { context.unregisterReceiver(receiver) } }
++    }
++    val carrier = remember(context) {
++        runCatching {
++            context.getSystemService(TelephonyManager::class.java)
++                ?.networkOperatorName?.takeIf { it.isNotBlank() }
++        }.getOrNull() ?: ""
++    }
++
++    Box(Modifier.fillMaxWidth().height(s.d(40f))) {
++        AnimatedContent(
++            targetState = caption,
++            transitionSpec = { fadeIn(tween(280)).togetherWith(fadeOut(tween(280))) },
++            label = "CcCaption",
++        ) { current ->
++            if (current != null) {
++                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                    Text(
++                        text = current,
++                        color = Color.White,
++                        fontSize = (14.66f * s.pt).sp,
++                        fontWeight = FontWeight.Medium,
++                        maxLines = 1,
++                        overflow = TextOverflow.Ellipsis,
++                    )
++                }
++            } else {
++                Box(Modifier.fillMaxSize()) {
++                    Text(
++                        text = carrier,
++                        color = Color.White,
++                        fontSize = (14.66f * s.pt).sp,
++                        fontWeight = FontWeight.Medium,
++                        maxLines = 1,
++                        overflow = TextOverflow.Ellipsis,
++                        modifier = Modifier.offset(s.d(42.87f), s.d(9f))
++                            .width(s.d(150f)),
++                    )
++                    Row(
++                        Modifier.offset(s.d(0f), s.d(10f)).fillMaxWidth()
++                            .padding(end = s.d(41.86f)),
++                        horizontalArrangement = androidx.compose.foundation.layout
++                            .Arrangement.End,
++                        verticalAlignment = Alignment.CenterVertically,
++                    ) {
++                        if (airplane) {
++                            MaterialIcon(
++                                painter = painterResource(
++                                    R.drawable.ic_lock_airplane_mode_enabled
++                                ),
++                                contentDescription = null, tint = Color.White,
++                                modifier = Modifier.size(s.d(13f))
++                                    .padding(end = s.d(2f)),
++                            )
++                        }
++                        if (dnd) {
++                            MaterialIcon(
++                                painter = painterResource(R.drawable.ic_qs_dnd_on),
++                                contentDescription = null, tint = Color.White,
++                                modifier = Modifier.size(s.d(12f))
++                                    .padding(end = s.d(2f)),
++                            )
++                        }
++                        if (silent) {
++                            MaterialIcon(
++                                painter = painterResource(R.drawable.ic_qs_ringer_silent),
++                                contentDescription = null, tint = Color.White,
++                                modifier = Modifier.size(s.d(12f))
++                                    .padding(end = s.d(2f)),
++                            )
++                        }
++                        if (wifiOn && !airplane) {
++                            MaterialIcon(
++                                painter = painterResource(R.drawable.ic_qs_wifi_disconnected),
++                                contentDescription = null, tint = Color.White,
++                                modifier = Modifier.size(s.d(16f))
++                                    .padding(end = s.d(2f)),
++                            )
++                        }
++                        if (batteryPct >= 0) {
++                            Text(
++                                text = "$batteryPct%",
++                                color = Color.White,
++                                fontSize = (14.66f * s.pt).sp,
++                                fontWeight = FontWeight.Medium,
++                                modifier = Modifier.padding(end = s.d(5f)),
++                            )
++                            CcBatteryGlyph(s, batteryPct)
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
++
++/** Bateria 26,7x13,4 raio 4,2 + nub (spec §10), desenhada em Canvas. */
++@Composable
++private fun CcBatteryGlyph(s: CcScale, pct: Int) {
++    Canvas(Modifier.size(s.d(29f), s.d(13.4f))) {
++        val w = 26.7f * s.pt * density
++        val h = size.height
++        val r = 4.2f * s.pt * density
++        drawRoundRect(
++            color = Color.White.copy(alpha = 0.45f),
++            size = androidx.compose.ui.geometry.Size(w, h),
++            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
++            style = Stroke(width = 1.1f * s.pt * density),
++        )
++        val fillW = (w - 3f * s.pt * density) * (pct.coerceIn(0, 100) / 100f)
++        if (fillW > 0f) {
++            drawRoundRect(
++                color = if (pct <= 20) CcRed else Color.White,
++                topLeft = Offset(1.5f * s.pt * density, 1.5f * s.pt * density),
++                size = androidx.compose.ui.geometry.Size(
++                    fillW, h - 3f * s.pt * density
++                ),
++                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.6f, r * 0.6f),
++            )
++        }
++        drawRoundRect(
++            color = Color.White.copy(alpha = 0.45f),
++            topLeft = Offset(w + 1.2f * s.pt * density, h * 0.33f),
++            size = androidx.compose.ui.geometry.Size(
++                1.96f * s.pt * density, 4.64f * s.pt * density
++            ),
++            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
++                1f * s.pt * density, 1f * s.pt * density
++            ),
++        )
++    }
++}
++
++/**
++ * Trilho de páginas (spec §10): coluna à direita, itens a 38,03pt; atual =
++ * glifo da página com anel, demais = ponto #57FFFFFF. Toque ou arrasto troca.
++ */
++@Composable
++private fun CcPageRail(
++    s: CcScale,
++    page: Int,
++    interactive: Boolean,
++    onPage: (Int) -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    var dragAccum by remember { mutableFloatStateOf(0f) }
++    Column(
++        modifier = modifier
++            .width(s.d(30f))
++            .then(
++                if (interactive) Modifier.pointerInput(page) {
++                    detectVerticalDragGestures(
++                        onDragStart = { dragAccum = 0f },
++                        onDragEnd = { dragAccum = 0f },
++                        onDragCancel = { dragAccum = 0f },
++                    ) { change, dragAmount ->
++                        change.consume()
++                        dragAccum += dragAmount
++                        val step = 38.03f * s.pt * density
++                        if (dragAccum > step && page < 2) {
++                            onPage(page + 1); dragAccum = 0f
++                        } else if (dragAccum < -step && page > 0) {
++                            onPage(page - 1); dragAccum = 0f
++                        }
++                    }
++                } else Modifier
++            ),
++        horizontalAlignment = Alignment.CenterHorizontally,
++    ) {
++        for (index in 0..2) {
++            Box(
++                Modifier.height(s.d(38.03f)).fillMaxWidth()
++                    .then(
++                        if (interactive) Modifier.combinedClickable(
++                            onClick = { onPage(index) }, onLongClick = {},
++                        ) else Modifier
++                    ),
++                contentAlignment = Alignment.Center,
++            ) {
++                if (index == page) {
++                    Box(
++                        Modifier.size(s.d(20f)).clip(CircleShape)
++                            .background(Color(0x33FFFFFF)),
++                        contentAlignment = Alignment.Center,
++                    ) {
++                        when (index) {
++                            1 -> MaterialIcon(
++                                imageVector = Icons.Rounded.MusicNote,
++                                contentDescription = "Mídia", tint = Color.White,
++                                modifier = Modifier.size(s.d(13f)),
++                            )
++                            2 -> MaterialIcon(
++                                painter = painterResource(R.drawable.ic_cell_on),
++                                contentDescription = "Conectividade",
++                                tint = Color.White,
++                                modifier = Modifier.size(s.d(13f)),
++                            )
++                            else -> Box(
++                                Modifier.size(s.d(11.65f)).clip(CircleShape)
++                                    .background(Color.Transparent)
++                                    .glassRim(CircleShape)
++                            )
++                        }
++                    }
++                } else {
++                    Box(
++                        Modifier.size(s.d(11.73f)).clip(CircleShape)
++                            .background(Color(0x57FFFFFF))
++                    )
++                }
++            }
++        }
++    }
++}
++
++/** Página 2 (spec §3/§8): mídia grande + barra 4x1 embaixo. */
++@Composable
++private fun CcPageMedia(
++    s: CcScale,
++    mediaViewModelFactory: MediaViewModel.Factory,
++    mediaBehavior: MediaUiBehavior,
++    showMedia: Boolean,
++    interactive: Boolean,
++) {
++    Column(
++        Modifier.fillMaxWidth().padding(start = s.cellX(0), end = s.d(Cc.GRID_LEFT))
++    ) {
++        Box(Modifier.fillMaxWidth().height(s.d(Cc.span(5)))) {
++            if (showMedia) {
++                OneUiMediaCard(
++                    mediaViewModelFactory, mediaBehavior,
++                    modifier = Modifier.fillMaxSize(),
++                    interactive = interactive,
++                    height = s.d(Cc.span(5)),
++                    empty = { CcIdleMedia(s, Modifier.fillMaxSize()) },
++                )
++            } else {
++                CcIdleMedia(s, Modifier.fillMaxSize())
++            }
++        }
++        Spacer(Modifier.height(s.d(Cc.GAP)))
++        // Barra 4x1 (spec §8 BAR): capa 44, título, transporte, output.
++        Box(Modifier.fillMaxWidth().height(s.d(Cc.CELL))) {
++            if (showMedia) {
++                OneUiMediaCard(
++                    mediaViewModelFactory, mediaBehavior,
++                    modifier = Modifier.fillMaxSize(),
++                    interactive = interactive,
++                    height = s.d(Cc.CELL),
++                    empty = { CcMediaBar(s, Modifier.fillMaxSize()) },
++                )
++            } else {
++                CcMediaBar(s, Modifier.fillMaxSize())
++            }
++        }
++    }
++}
++
++/** Mídia 4x1 sem sessão (spec §8 BAR). */
++@Composable
++private fun CcMediaBar(s: CcScale, modifier: Modifier = Modifier) {
++    Box(modifier.ccGlass(s.d(Cc.CELL / 2))) {
++        Box(
++            Modifier.offset(s.d(12f), s.d(12f)).size(s.d(44f))
++                .clip(RoundedCornerShape(s.d(10f)))
++                .background(Color(0x1AFFFFFF)),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                imageVector = Icons.Rounded.MusicNote,
++                contentDescription = null,
++                tint = Color.White.copy(alpha = 0.35f),
++                modifier = Modifier.size(s.d(22f)),
++            )
++        }
++        Text(
++            text = stringResource(R.string.oneui_play_music),
++            color = Color.White,
++            fontSize = (14f * s.pt).sp,
++            fontWeight = FontWeight.SemiBold,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.offset(s.d(66f), s.d(24f)).width(s.d(120f)),
++        )
++        Row(
++            Modifier.offset(s.d(0f), s.d(0f)).fillMaxSize()
++                .padding(end = s.d(14f)).alpha(0.35f),
++            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            MaterialIcon(
++                painter = painterResource(R.drawable.ic_coloros_media_play),
++                contentDescription = null, tint = Color.White,
++                modifier = Modifier.size(s.d(26f)).padding(end = s.d(4f)),
++            )
++            MaterialIcon(
++                painter = painterResource(R.drawable.ic_coloros_media_next),
++                contentDescription = null, tint = Color.White,
++                modifier = Modifier.size(s.d(22f)),
++            )
++        }
++    }
++}
++
++/** Página 3 (spec §3/§7): conectividade 4x8 em modo lista (pills). */
++@Composable
++private fun CcPageConnectivity(
++    tiles: List<TileViewModel>,
++    s: CcScale,
++    interactive: Boolean,
++    onCaption: (String) -> Unit,
++) {
++    val bySpec = remember(tiles) { tiles.associateBy { it.spec.spec } }
++    CcListenTo(tiles)
++    val order = listOf(
++        "airplane" to "Modo avião",
++        "wifi" to "Wi-Fi",
++        "internet" to "Internet",
++        "cell" to "Dados móveis",
++        "bt" to "Bluetooth",
++        "hotspot" to "Roteador Wi-Fi",
++        "cast" to "Transmitir",
++        "nfc" to "NFC",
++        "vpn" to "VPN",
++    )
++    Column(
++        Modifier.fillMaxWidth().padding(start = s.cellX(0), end = s.d(Cc.GRID_LEFT))
++    ) {
++        var shown = 0
++        order.forEach { (spec, label) ->
++            val tile = bySpec[spec]
++            if (tile != null && shown < 8) {
++                if (shown > 0) Spacer(Modifier.height(s.d(Cc.GAP)))
++                CcPill(
++                    tile, s, interactive,
++                    Modifier.fillMaxWidth().height(s.d(Cc.CELL)),
++                    onCaption = onCaption,
++                )
++                shown++
++            }
++        }
++        if (shown == 0) {
++            Text(
++                text = "Sem controles de conectividade",
++                color = CcTextSecondary,
++                fontSize = (14f * s.pt).sp,
++            )
++        }
++    }
++}
++
++/**
++ * Página 1 padrão (spec §3): conectividade 2x2, mídia 2x2, rotação, silencioso,
++ * brilho 1x2, volume 1x2, Foco 2x1, lanterna, timer, calculadora, câmera,
++ * espelhamento, scanner. Tiles restantes do usuário ocupam as linhas 6-7 da
++ * grade (vazias no padrão), sem perder nenhum tile.
++ */
++@Composable
++private fun CcPageOne(
++    tiles: List<TileViewModel>,
++    largeTileSpecs: Set<String>,
++    brightnessViewModel: BrightnessSliderViewModel,
++    mediaViewModelFactory: MediaViewModel.Factory,
++    mediaBehavior: MediaUiBehavior,
++    showMedia: Boolean,
++    modifier: Modifier = Modifier,
++    interactive: Boolean = true,
++    onCaption: (String) -> Unit = {},
++    editing: Boolean = false,
++    hiddenSpecs: Set<String> = emptySet(),
++    onHideExtra: (String) -> Unit = {},
++) {
++    val bySpec = remember(tiles) { tiles.associateBy { it.spec.spec } }
++    CcListenTo(tiles)
++
++    // Tiles consumidos pelo layout fixo; o resto vai pras linhas 6+.
++    val used = remember(bySpec) {
++        val s = mutableSetOf<String>()
++        listOf(
++            "airplane", "cast", "wifi", "internet", "cell", "bt", "hotspot", "vpn",
++            "rotation", "dnd", "modes_dnd", "flashlight", "alarm", "qr_code_scanner",
++        ).forEach { if (bySpec.containsKey(it)) s.add(it) }
++        s
++    }
++    val extras = remember(tiles, used, hiddenSpecs) {
++        tiles.filterNot { it.spec.spec in used || it.spec.spec in hiddenSpecs }
++    }
++    val rows = maxOf(6, 6 + (extras.size + 3) / 4)
++
++    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
++        val s = CcScale(maxWidth.value / Cc.FRAME_W)
++        Box(
++            Modifier.fillMaxWidth()
++                .height(s.d(rows * Cc.CELL + (rows - 1) * Cc.GAP))
++        ) {
++            // 1) Conectividade 2x2 em (0,0)
++            CcConnectivity(
++                bySpec = bySpec,
++                s = s,
++                interactive = interactive,
++                onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(0), s.cellY(0))
++                    .size(s.d(Cc.span(2))).ccJiggle(editing),
++            )
++            // 2) Mídia 2x2 em (2,0)
++            Box(
++                Modifier.offset(s.cellX(2), s.cellY(0)).size(s.d(Cc.span(2))).ccJiggle(editing)
++            ) {
++                if (showMedia) {
++                    OneUiMediaCard(
++                        mediaViewModelFactory,
++                        mediaBehavior,
++                        modifier = Modifier.fillMaxSize(),
++                        interactive = interactive,
++                        height = s.d(Cc.span(2)),
++                        empty = { CcIdleMedia(s, Modifier.fillMaxSize()) },
++                    )
++                } else {
++                    CcIdleMedia(s, Modifier.fillMaxSize())
++                }
++            }
++            // 3) Rotação (0,2) e 4) Silencioso (1,2): toggles vermelhos
++            CcRotationToggle(
++                tile = bySpec["rotation"],
++                s = s,
++                interactive = interactive,
++                onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(0), s.cellY(2)).size(s.d(Cc.CELL)).ccJiggle(editing),
++            )
++            CcSilentToggle(
++                s = s,
++                interactive = interactive,
++                onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(1), s.cellY(2)).size(s.d(Cc.CELL)).ccJiggle(editing),
++            )
++            // 5) Brilho 1x2 em (2,2) e 6) Volume 1x2 em (3,2): cápsulas verticais
++            CcBrightnessSlider(
++                brightnessViewModel,
++                s,
++                Modifier.offset(s.cellX(2), s.cellY(2))
++                    .size(s.d(Cc.CELL), s.d(Cc.span(2))).ccJiggle(editing),
++                onCaption = onCaption,
++            )
++            CcVolumeSlider(
++                s,
++                Modifier.offset(s.cellX(3), s.cellY(2))
++                    .size(s.d(Cc.CELL), s.d(Cc.span(2))).ccJiggle(editing),
++                onCaption = onCaption,
++            )
++            // 7) Foco 2x1 em (0,3)
++            CcFocusPill(
++                tile = bySpec["dnd"] ?: bySpec["modes_dnd"],
++                s = s,
++                interactive = interactive,
++                onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(0), s.cellY(3))
++                    .size(s.d(Cc.span(2)), s.d(Cc.CELL)).ccJiggle(editing),
++            )
++            // 8) Lanterna (0,4): toggle azul colorFill
++            val flashlight = bySpec["flashlight"]
++            if (flashlight != null) {
++                CcToggle(
++                    flashlight, s, interactive, colorFill = CcBlue, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(0), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                )
++            } else {
++                CcLauncher(
++                    iconRes = R.drawable.ic_dynamic_island_flashlight,
++                    label = "Lanterna", s = s, interactive = interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(0), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                ) { it.startActivity(Intent(Settings.ACTION_SETTINGS).newTask()) }
++            }
++            // 9) Timer (1,4): tile de alarme se houver, senão launcher do relógio
++            val alarm = bySpec["alarm"]
++            if (alarm != null) {
++                CcToggle(
++                    alarm, s, interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(1), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                )
++            } else {
++                CcLauncher(
++                    iconRes = R.drawable.ic_stopwatch,
++                    label = "Timer", s = s, interactive = interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(1), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                ) {
++                    it.startActivity(
++                        Intent(AlarmClock.ACTION_SET_TIMER)
++                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false).newTask()
++                    )
++                }
++            }
++            // 10) Calculadora (2,4) e 11) Câmera (3,4): launchers
++            CcLauncher(
++                iconRes = R.drawable.ic_calculator,
++                label = "Calculadora", s = s, interactive = interactive, onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(2), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++            ) {
++                it.startActivity(
++                    Intent(Intent.ACTION_MAIN)
++                        .addCategory(Intent.CATEGORY_APP_CALCULATOR).newTask()
++                )
++            }
++            CcLauncher(
++                iconRes = R.drawable.ic_camera,
++                label = "Câmera", s = s, interactive = interactive, onCaption = onCaption,
++                modifier = Modifier.offset(s.cellX(3), s.cellY(4)).size(s.d(Cc.CELL)).ccJiggle(editing),
++            ) {
++                it.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).newTask())
++            }
++            // 12) Espelhamento (0,5): tile cast ou ajustes de transmissão
++            val cast = bySpec["cast"]
++            if (cast != null) {
++                CcToggle(
++                    cast, s, interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(0), s.cellY(5)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                )
++            } else {
++                CcLauncher(
++                    iconRes = R.drawable.ic_cast,
++                    label = "Espelhar", s = s, interactive = interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(0), s.cellY(5)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                ) { it.startActivity(Intent(Settings.ACTION_CAST_SETTINGS).newTask()) }
++            }
++            // 13) Scanner (1,5): tile QR ou câmera
++            val scanner = bySpec["qr_code_scanner"]
++            if (scanner != null) {
++                CcToggle(
++                    scanner, s, interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(1), s.cellY(5)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                )
++            } else {
++                CcLauncher(
++                    iconRes = R.drawable.ic_qr_code_scanner,
++                    label = "Scanner", s = s, interactive = interactive, onCaption = onCaption,
++                    modifier = Modifier.offset(s.cellX(1), s.cellY(5)).size(s.d(Cc.CELL)).ccJiggle(editing),
++                ) {
++                    it.startActivity(
++                        Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).newTask()
++                    )
++                }
++            }
++            // Tiles restantes nas linhas 6-7 (e além, se houver muitos)
++            extras.forEachIndexed { i, tile ->
++                val col = i % 4
++                val row = 6 + i / 4
++                if (tile.spec.spec in largeTileSpecs && col <= 2) {
++                    // Tile grande vira pill 2x1 ocupando a célula e a seguinte
++                    // apenas visualmente; o próximo extra segue na grade.
++                    CcPill(
++                        tile, s, interactive,
++                        Modifier.offset(s.cellX(col), s.cellY(row))
++                            .size(s.d(Cc.span(2)), s.d(Cc.CELL)).ccJiggle(editing),
++                        onCaption = onCaption,
++                    )
++                } else {
++                    CcToggle(
++                        tile, s, interactive, onCaption = onCaption,
++                        modifier = Modifier.offset(s.cellX(col), s.cellY(row))
++                            .size(s.d(Cc.CELL)).ccJiggle(editing),
++                    )
++                }
++                if (editing) {
++                    // Badge − do edit mode (spec §12): oculta o extra.
++                    Box(
++                        Modifier.offset(
++                            s.cellX(col) - s.d(6f), s.cellY(row) - s.d(6f)
++                        ).size(s.d(26.3f)).clip(CircleShape)
++                            .background(Color(0xFF8E8E93))
++                            .combinedClickable(
++                                onClick = { onHideExtra(tile.spec.spec) },
++                                onLongClick = {},
++                            ),
++                        contentAlignment = Alignment.Center,
++                    ) {
++                        Text(
++                            text = "−",
++                            color = Color.White,
++                            fontSize = (18f * s.pt).sp,
++                            fontWeight = FontWeight.Bold,
++                        )
++                    }
++                }
++            }
++        }
++    }
++}
++
++private fun Intent.newTask(): Intent = addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++
++/**
++ * Platter de conectividade 2x2 (spec §7): três discos grandes (avião,
++ * compartilhar/cast, Wi-Fi) e o quadrante inferior direito com 4 mini-discos
++ * (celular, Bluetooth, hotspot, VPN). Centros/diâmetros na referência 155,
++ * escalados por 147.23/155. Slot sem tile = disco indisponível (alpha 0,4).
++ */
++@Composable
++private fun CcConnectivity(
++    bySpec: Map<String, TileViewModel>,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val k = Cc.span(2) / 155f // 0.9499
++    fun disc(
++        tile: TileViewModel?,
++        fallbackRes: Int,
++        spec: String,
++        cx: Float,
++        cy: Float,
++        diameter: Float,
++    ): @Composable () -> Unit = {
++        val d = diameter * k
++        Box(
++            Modifier.offset(s.d(cx * k - d / 2), s.d(cy * k - d / 2)).size(s.d(d))
++        ) {
++            if (tile != null) {
++                CcConnDisc(tile, s, interactive, d, mini = diameter < 40f, onCaption = onCaption)
++            } else {
++                Box(
++                    Modifier.fillMaxSize().alpha(0.4f).clip(CircleShape)
++                        .background(CcDiscOff),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    MaterialIcon(
++                        painter = painterResource(fallbackRes),
++                        contentDescription = spec,
++                        tint = Color.White,
++                        modifier = Modifier.size(s.d(d * 0.46f)),
++                    )
++                }
++            }
++        }
++    }
++    Box(modifier.ccGlass(s.d(Cc.PLATTER_R))) {
++        disc(bySpec["airplane"], R.drawable.ic_lock_airplane_mode_enabled,
++            "airplane", 42.33f, 42.33f, 56f)()
++        disc(bySpec["cast"], R.drawable.ic_share_screen,
++            "cast", 112.67f, 42.33f, 56f)()
++        disc(bySpec["wifi"] ?: bySpec["internet"], R.drawable.ic_qs_wifi_disconnected,
++            "wifi", 42.33f, 112.67f, 56f)()
++        disc(bySpec["cell"], R.drawable.ic_cell_on,
++            "cell", 97.27f, 97.27f, 25.2f)()
++        disc(bySpec["bt"], R.drawable.ic_bluetooth_connected,
++            "bt", 128.07f, 97.27f, 25.2f)()
++        disc(bySpec["hotspot"], R.drawable.ic_hotspot,
++            "hotspot", 97.27f, 128.07f, 25.2f)()
++        disc(bySpec["vpn"], R.drawable.ic_qs_vpn,
++            "vpn", 128.07f, 128.07f, 25.2f)()
++    }
++}
++
++@Composable
++private fun CcConnDisc(
++    tile: TileViewModel,
++    s: CcScale,
++    interactive: Boolean,
++    diameterPt: Float,
++    mini: Boolean,
++    onCaption: (String) -> Unit = {},
++) {
++    val (uiState, icon) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    val unavailable = uiState.visualState == Tile.STATE_UNAVAILABLE
++    val background by animateColorAsState(
++        if (active) ccConnColor(tile.spec.spec) else CcDiscOff,
++        animationSpec = tween(280), label = "CcConnDisc",
++    )
++    Box(
++        modifier = Modifier.fillMaxSize()
++            .alpha(if (unavailable) 0.4f else 1f)
++            .glassPress()
++            .clip(CircleShape)
++            .background(background)
++            .semantics { contentDescription = uiState.label }
++            .then(
++                if (interactive && !unavailable) {
++                    Modifier.combinedClickable(
++                        onClick = { onCaption(uiState.label); runCatching { tile.primaryAction(uiState) } },
++                        onLongClick = { runCatching { tile.detailsOrSettings(uiState) } },
++                    )
++                } else Modifier
++            ),
++        contentAlignment = Alignment.Center,
++    ) {
++        SmallTileContent(
++            iconProvider = { icon },
++            color = Color.White,
++            size = { s.d(diameterPt * if (mini) 0.58f else 0.46f) },
++        )
++    }
++}
++
++/** Toggle 1x1: círculo de vidro; ligado = fundo branco e glifo colorido (§9). */
++@Composable
++private fun CcToggle(
++    tile: TileViewModel,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    colorFill: Color? = null,
++    onCaption: (String) -> Unit = {},
++) {
++    val (uiState, icon) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    val unavailable = uiState.visualState == Tile.STATE_UNAVAILABLE
++    val background by animateColorAsState(
++        when {
++            active && colorFill != null -> colorFill
++            active -> CcSelected
++            else -> CcGlass
++        },
++        animationSpec = tween(280), label = "CcToggle",
++    )
++    Box(
++        modifier = modifier
++            .alpha(if (unavailable) 0.4f else 1f)
++            .glassPress()
++            .clip(CircleShape)
++            .background(background)
++            .glassRim(CircleShape, if (active) 0.7f else 1f)
++            .semantics { contentDescription = uiState.label }
++            .then(
++                if (interactive && !unavailable) {
++                    Modifier.combinedClickable(
++                        onClick = { onCaption(uiState.label); runCatching { tile.primaryAction(uiState) } },
++                        onLongClick = { runCatching { tile.detailsOrSettings(uiState) } },
++                    )
++                } else Modifier
++            ),
++        contentAlignment = Alignment.Center,
++    ) {
++        SmallTileContent(
++            iconProvider = { icon },
++            color = if (active && colorFill == null) ccGlyphColor(tile.spec.spec)
++                    else Color.White,
++            size = { s.d(29f) },
++        )
++    }
++}
++
++/** Launcher 1x1: círculo de vidro com glifo branco (§9). */
++@Composable
++private fun CcLauncher(
++    iconRes: Int,
++    label: String,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++    onClick: (Context) -> Unit,
++) {
++    val context = LocalContext.current
++    Box(
++        modifier = modifier
++            .glassPress()
++            .clip(CircleShape)
++            .background(CcGlass)
++            .glassRim(CircleShape)
++            .semantics { contentDescription = label }
++            .then(
++                if (interactive) {
++                    Modifier.combinedClickable(
++                        onClick = { onCaption(label); runCatching { onClick(context) } },
++                        onLongClick = {},
++                    )
++                } else Modifier
++            ),
++        contentAlignment = Alignment.Center,
++    ) {
++        MaterialIcon(
++            painter = painterResource(iconRes),
++            contentDescription = null,
++            tint = Color.White,
++            modifier = Modifier.size(s.d(29f)),
++        )
++    }
++}
++
++/** Rotação: tile se houver; senão toggle próprio de accelerometer_rotation. */
++@Composable
++private fun CcRotationToggle(
++    tile: TileViewModel?,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    if (tile != null) {
++        CcToggle(tile, s, interactive, modifier, onCaption = onCaption)
++        return
++    }
++    val context = LocalContext.current
++    var locked by remember {
++        mutableStateOf(
++            Settings.System.getInt(
++                context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1
++            ) == 0
++        )
++    }
++    val background by animateColorAsState(
++        if (locked) CcSelected else CcGlass, tween(280), label = "CcRotation"
++    )
++    Box(
++        modifier = modifier.glassPress().clip(CircleShape).background(background)
++            .glassRim(CircleShape)
++            .semantics { contentDescription = "Rotação" }
++            .then(
++                if (interactive) Modifier.combinedClickable(
++                    onClick = {
++                        onCaption("Rotação")
++                        locked = !locked
++                        Settings.System.putInt(
++                            context.contentResolver,
++                            Settings.System.ACCELEROMETER_ROTATION,
++                            if (locked) 0 else 1,
++                        )
++                    },
++                    onLongClick = {},
++                ) else Modifier
++            ),
++        contentAlignment = Alignment.Center,
++    ) {
++        MaterialIcon(
++            painter = painterResource(R.drawable.lg_glyph_lock_rotation),
++            contentDescription = null,
++            tint = if (locked) CcRedOnWhite else Color.White,
++            modifier = Modifier.size(s.d(29f)),
++        )
++    }
++}
++
++/** Silencioso: modo de toque mudo/normal, vermelho quando mudo (§3/§9). */
++@Composable
++private fun CcSilentToggle(
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val context = LocalContext.current
++    val audio = remember(context) { context.getSystemService(AudioManager::class.java) }
++    var silent by remember {
++        mutableStateOf(audio?.ringerMode == AudioManager.RINGER_MODE_SILENT)
++    }
++    DisposableEffect(context, audio) {
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(c: Context, i: Intent) {
++                silent = audio?.ringerMode == AudioManager.RINGER_MODE_SILENT
++            }
++        }
++        context.registerReceiver(
++            receiver,
++            IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
++            Context.RECEIVER_NOT_EXPORTED,
++        )
++        onDispose { context.unregisterReceiver(receiver) }
++    }
++    val background by animateColorAsState(
++        if (silent) CcSelected else CcGlass, tween(280), label = "CcSilent"
++    )
++    Box(
++        modifier = modifier.glassPress().clip(CircleShape).background(background)
++            .glassRim(CircleShape)
++            .semantics { contentDescription = "Silencioso" }
++            .then(
++                if (interactive) Modifier.combinedClickable(
++                    onClick = {
++                        onCaption("Silencioso")
++                        runCatching {
++                            audio?.ringerMode = if (silent) AudioManager.RINGER_MODE_NORMAL
++                            else AudioManager.RINGER_MODE_SILENT
++                        }
++                        silent = audio?.ringerMode == AudioManager.RINGER_MODE_SILENT
++                    },
++                    onLongClick = {
++                        runCatching {
++                            context.startActivity(
++                                Intent(Settings.ACTION_SOUND_SETTINGS).newTask()
++                            )
++                        }
++                    },
++                ) else Modifier
++            ),
++        contentAlignment = Alignment.Center,
++    ) {
++        MaterialIcon(
++            painter = painterResource(
++                if (silent) R.drawable.ic_qs_ringer_silent
++                else R.drawable.ic_qs_ringer_audible
++            ),
++            contentDescription = null,
++            tint = if (silent) CcRedOnWhite else Color.White,
++            modifier = Modifier.size(s.d(29f)),
++        )
++    }
++}
++
++/** Pill Foco 2x1 (§9): cluster de discos inativo, disco branco índigo ativo. */
++@Composable
++private fun CcFocusPill(
++    tile: TileViewModel?,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val context = LocalContext.current
++    if (tile == null) {
++        Box(
++            modifier.ccGlass(s.d(Cc.CELL / 2))
++                .semantics { contentDescription = "Foco" }
++                .then(
++                    if (interactive) Modifier.combinedClickable(
++                        onClick = {
++                            onCaption("Foco")
++                            runCatching {
++                                context.startActivity(
++                                    Intent(Settings.ACTION_ZEN_MODE_SETTINGS).newTask()
++                                )
++                            }
++                        },
++                        onLongClick = {},
++                    ) else Modifier
++                )
++        ) { CcFocusContent(s, active = false, subtitle = null) }
++        return
++    }
++    val (uiState, _) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    Box(
++        modifier.glassPress().ccGlass(s.d(Cc.CELL / 2))
++            .semantics { contentDescription = uiState.label }
++            .then(
++                if (interactive) Modifier.combinedClickable(
++                    onClick = { onCaption(uiState.label); runCatching { tile.primaryAction(uiState) } },
++                    onLongClick = { runCatching { tile.detailsOrSettings(uiState) } },
++                ) else Modifier
++            )
++    ) {
++        CcFocusContent(
++            s, active,
++            subtitle = uiState.secondaryLabel.takeIf { it.isNotBlank() },
++        )
++    }
++}
++
++@Composable
++private fun CcFocusContent(s: CcScale, active: Boolean, subtitle: String?) {
++    Box(Modifier.fillMaxSize()) {
++        if (active) {
++            Box(
++                Modifier.offset(s.d(14.1f), s.d((Cc.CELL - 40.08f) / 2))
++                    .size(s.d(40.08f)).clip(CircleShape).background(CcSelected),
++                contentAlignment = Alignment.Center,
++            ) {
++                MaterialIcon(
++                    painter = painterResource(R.drawable.ic_qs_dnd_on),
++                    contentDescription = null,
++                    tint = CcIndigo,
++                    modifier = Modifier.size(s.d(19.65f)),
++                )
++            }
++        } else {
++            // Cluster de 3 discos brancos sobrepostos (§9).
++            listOf(
++                Triple(25.2f, -7.55f, 21f),
++                Triple(46.7f, -5.75f, 16f),
++                Triple(37.2f, 11.35f, 12.7f),
++            ).forEach { (cx, dy, d) ->
++                Box(
++                    Modifier.offset(
++                        s.d(cx - d / 2), s.d(Cc.CELL / 2 + dy - d / 2)
++                    ).size(s.d(d)).clip(CircleShape).background(CcSelected),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    if (d == 21f) {
++                        MaterialIcon(
++                            painter = painterResource(R.drawable.ic_qs_dnd_on),
++                            contentDescription = null,
++                            tint = CcIndigo,
++                            modifier = Modifier.size(s.d(12f)),
++                        )
++                    }
++                }
++            }
++        }
++        var titleWidthPt by remember { mutableFloatStateOf(34f) }
++        val density = androidx.compose.ui.platform.LocalDensity.current.density
++        Column(
++            Modifier.offset(s.d(63f), s.d(if (subtitle == null) 24f else 14f))
++                .width(s.d(Cc.span(2) - 63f - 13.7f))
++        ) {
++            Text(
++                text = "Foco",
++                onTextLayout = { titleWidthPt = it.size.width / density / s.pt },
++                color = Color.White,
++                fontSize = (13.69f * s.pt).sp,
++                fontWeight = FontWeight.SemiBold,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++            if (subtitle != null) {
++                Text(
++                    text = subtitle,
++                    color = CcTextSecondary,
++                    fontSize = (12f * s.pt).sp,
++                    fontWeight = FontWeight.Normal,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++        // Chevron up/down a +10,2pt do fim do rótulo (spec §9).
++        Canvas(
++            Modifier.offset(
++                s.d(63f + titleWidthPt + 10.2f),
++                s.d(Cc.CELL / 2 - 5.15f),
++            ).size(s.d(7f), s.d(10.3f))
++        ) {
++            val stroke = 1.35f * s.pt
++            val color = Color(0x91FFFFFF)
++            drawLine(color, Offset(0f, size.height * 0.28f),
++                Offset(size.width / 2, 0f), stroke, StrokeCap.Round)
++            drawLine(color, Offset(size.width / 2, 0f),
++                Offset(size.width, size.height * 0.28f), stroke, StrokeCap.Round)
++            drawLine(color, Offset(0f, size.height * 0.72f),
++                Offset(size.width / 2, size.height), stroke, StrokeCap.Round)
++            drawLine(color, Offset(size.width / 2, size.height),
++                Offset(size.width, size.height * 0.72f), stroke, StrokeCap.Round)
++        }
++    }
++}
++
++/** Pill 2x1 genérica pra tile grande fora do layout fixo (§9). */
++@Composable
++private fun CcPill(
++    tile: TileViewModel,
++    s: CcScale,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val (uiState, icon) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    Row(
++        modifier = modifier.glassPress().ccGlass(s.d(Cc.CELL / 2))
++            .then(
++                if (interactive) Modifier.combinedClickable(
++                    onClick = { onCaption(uiState.label); runCatching { tile.primaryAction(uiState) } },
++                    onLongClick = { runCatching { tile.detailsOrSettings(uiState) } },
++                ) else Modifier
++            )
++            .padding(start = s.d(14.1f), end = s.d(13.7f)),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Box(
++            Modifier.size(s.d(40.08f)).clip(CircleShape)
++                .background(if (active) CcSelected else Color(0x36FFFFFF)),
++            contentAlignment = Alignment.Center,
++        ) {
++            SmallTileContent(
++                iconProvider = { icon },
++                color = if (active) ccGlyphColor(tile.spec.spec) else Color.White,
++                size = { s.d(20.7f) },
++            )
++        }
++        Column(Modifier.padding(start = s.d(8.2f)).weight(1f)) {
++            Text(
++                text = uiState.label,
++                color = Color.White,
++                fontSize = (13.69f * s.pt).sp,
++                fontWeight = FontWeight.SemiBold,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++            if (uiState.secondaryLabel.isNotBlank()) {
++                Text(
++                    text = uiState.secondaryLabel,
++                    color = CcTextSecondary,
++                    fontSize = (13.69f * s.pt).sp,
++                    fontWeight = FontWeight.Medium,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++    }
++}
++
++/** Mídia 2x2 sem sessão (§8 SMALL): capa placeholder, output, título, transporte. */
++@Composable
++private fun CcIdleMedia(s: CcScale, modifier: Modifier = Modifier) {
++    val k = Cc.span(2) / 155.33f
++    Box(modifier.ccGlass(s.d(Cc.PLATTER_R))) {
++        // Capa 52x52 em (14.3,14.3), raio 14
++        Box(
++            Modifier.offset(s.d(14.3f * k), s.d(14.3f * k)).size(s.d(52f * k))
++                .clip(RoundedCornerShape(s.d(14f * k)))
++                .background(Color(0x1AFFFFFF)),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                imageVector = Icons.Rounded.MusicNote,
++                contentDescription = null,
++                tint = Color.White.copy(alpha = 0.35f),
++                modifier = Modifier.size(s.d(26f * k)),
++            )
++        }
++        // Botão output: disco 41, centro a 34.8 do canto superior direito
++        Box(
++            Modifier.offset(
++                s.d(Cc.span(2) - (34.8f + 20.5f) * k), s.d((34.8f - 20.5f) * k)
++            ).size(s.d(41f * k)).clip(CircleShape).background(Color(0x1AFFFFFF)),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                painter = painterResource(R.drawable.ic_cast),
++                contentDescription = null,
++                tint = Color.White,
++                modifier = Modifier.size(s.d(18.82f * k)),
++            )
++        }
++        Text(
++            text = stringResource(R.string.oneui_play_music),
++            color = Color.White,
++            fontSize = (14f * s.pt * k).sp,
++            fontWeight = FontWeight.SemiBold,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.offset(s.d(16f * k), s.d(72f * k))
++                .width(s.d((Cc.span(2) / k - 36f) * k)),
++        )
++        // Transporte y=129.8, anterior/próxima a ±42.2, indisponível alpha 0,35
++        Row(
++            Modifier.offset(s.d(0f), s.d((129.8f - 14f) * k)).fillMaxWidth()
++                .alpha(0.35f),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++                MaterialIcon(
++                    painter = painterResource(R.drawable.ic_coloros_media_previous),
++                    contentDescription = null, tint = Color.White,
++                    modifier = Modifier.size(s.d(22f * k)),
++                )
++            }
++            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++                MaterialIcon(
++                    painter = painterResource(R.drawable.ic_coloros_media_play),
++                    contentDescription = null, tint = Color.White,
++                    modifier = Modifier.size(s.d(28f * k)),
++                )
++            }
++            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++                MaterialIcon(
++                    painter = painterResource(R.drawable.ic_coloros_media_next),
++                    contentDescription = null, tint = Color.White,
++                    modifier = Modifier.size(s.d(22f * k)),
++                )
++            }
++        }
++    }
++}
++
++/**
++ * Slider vertical cápsula 1x2 (§6): preenchimento branco #FFF9F7F8 de baixo
++ * pra cima, glifo ancorado embaixo (centro a 34.215pt da base) com cor
++ * dividida na linha do nível, arrasto relativo ao ponto inicial.
++ */
++@Composable
++private fun CcVerticalSlider(
++    fraction: Float,
++    icon: Painter,
++    glyphColor: Color,
++    s: CcScale,
++    onChange: (Float) -> Unit,
++    onStop: (Float) -> Unit,
++    modifier: Modifier = Modifier,
++    onBlocked: (() -> Unit)? = null,
++    caption: String? = null,
++    onCaption: (String) -> Unit = {},
++) {
++    val currentFraction by rememberUpdatedState(fraction)
++    val currentOnChange by rememberUpdatedState(onChange)
++    val currentOnStop by rememberUpdatedState(onStop)
++    val currentOnBlocked by rememberUpdatedState(onBlocked)
++    var overshoot by remember { mutableFloatStateOf(0f) }
++    val shape = RoundedCornerShape(s.d(Cc.CELL / 2))
++    Box(
++        modifier = modifier
++            .graphicsLayer {
++                scaleY = 1f + 0.05f * overshoot
++                scaleX = 1f - 0.03f * overshoot
++            }
++            .clip(shape)
++            .background(CcGlass)
++            .glassRim(shape)
++            .pointerInput(Unit) {
++                detectTapGestures {
++                    val blocked = currentOnBlocked
++                    if (blocked != null) blocked()
++                    else {
++                        val f = (1f - it.y / size.height).coerceIn(0f, 1f)
++                        caption?.let(onCaption)
++                        currentOnChange(f)
++                        currentOnStop(f)
++                    }
++                }
++            }
++            .pointerInput(Unit) {
++                var startFraction = 0f
++                var last = 0f
++                detectVerticalDragGestures(
++                    onDragStart = {
++                        startFraction = currentFraction
++                        last = currentFraction
++                    },
++                    onDragEnd = {
++                        overshoot = 0f
++                        caption?.let(onCaption)
++                        if (currentOnBlocked == null) currentOnStop(last)
++                    },
++                    onDragCancel = {
++                        overshoot = 0f
++                        if (currentOnBlocked == null) currentOnStop(last)
++                    },
++                ) { change, dragAmount ->
++                    if (currentOnBlocked == null) {
++                        change.consume()
++                        val raw = last - dragAmount / size.height
++                        overshoot = when {
++                            raw > 1f -> (raw - 1f).coerceAtMost(0.4f)
++                            raw < 0f -> (-raw).coerceAtMost(0.4f)
++                            else -> 0f
++                        }
++                        last = raw.coerceIn(0f, 1f)
++                        currentOnChange(last)
++                    }
++                }
++            },
++        contentAlignment = Alignment.BottomCenter,
++    ) {
++        Box(
++            Modifier.fillMaxWidth()
++                .fillMaxHeight(if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f)
++                .clip(shape)
++                .background(CcSliderFill)
++        )
++        // Glifo: cópia colorida sobre o vidro + cópia escura recortada no nível
++        Box(
++            Modifier.padding(bottom = s.d(Cc.CELL / 2 - 14f)).size(s.d(28f)),
++            contentAlignment = Alignment.Center,
++        ) {
++            MaterialIcon(
++                painter = icon, contentDescription = null,
++                tint = glyphColor, modifier = Modifier.fillMaxSize(),
++            )
++            MaterialIcon(
++                painter = icon, contentDescription = null,
++                tint = Color(0xFF1C1B1F),
++                modifier = Modifier.fillMaxSize().drawWithContent {
++                    // Recorta só a parte abaixo da linha do nível do slider:
++                    // o glifo fica a 34.215pt da base; a fração do nível
++                    // dentro da caixa do glifo é aproximada pela posição.
++                    val levelInGlyph = (fraction * Cc.span(2) - (Cc.CELL / 2 - 14f)) / 28f
++                    if (levelInGlyph > 0f) {
++                        val top = size.height * (1f - levelInGlyph.coerceIn(0f, 1f))
++                        with(drawContext.canvas) {
++                            save()
++                            clipRect(
++                                androidx.compose.ui.geometry.Rect(
++                                    0f, top, size.width, size.height
++                                )
++                            )
++                            this@drawWithContent.drawContent()
++                            restore()
++                        }
++                    }
++                },
++            )
++        }
++    }
++}
++
++@Composable
++private fun CcBrightnessSlider(
++    viewModel: BrightnessSliderViewModel,
++    s: CcScale,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val gamma = viewModel.currentBrightness.value
++    val min = viewModel.minBrightness.value
++    val max = viewModel.maxBrightness.value
++    val restriction by viewModel.policyRestriction.collectAsStateWithLifecycle(
++        initialValue = PolicyRestriction.NoRestriction
++    )
++    val scope = rememberCoroutineScope()
++    var dragging by remember { mutableStateOf<Float?>(null) }
++    val fraction = dragging
++        ?: if (gamma == BrightnessSliderViewModel.initialValue.value) 0f
++        else (gamma - min).toFloat() / (max - min).coerceAtLeast(1)
++    fun gammaAt(f: Float) = GammaBrightness((min + f * (max - min)).roundToInt())
++
++    CcVerticalSlider(
++        fraction = fraction,
++        icon = painterResource(
++            when {
++                fraction < 0.34f -> R.drawable.ic_brightness_low
++                fraction < 0.67f -> R.drawable.ic_brightness_medium
++                else -> R.drawable.ic_brightness_full
++            }
++        ),
++        glyphColor = CcSun,
++        s = s,
++        modifier = modifier,
++        onChange = { f ->
++            dragging = f
++            scope.launch { viewModel.onDrag(Drag.Dragging(gammaAt(f))) }
++        },
++        onStop = { f ->
++            dragging = null
++            scope.launch { viewModel.onDrag(Drag.Stopped(gammaAt(f))) }
++        },
++        onBlocked = (restriction as? PolicyRestriction.Restricted)?.let {
++            { viewModel.showPolicyRestrictionDialog(it) }
++        },
++        caption = "Brilho",
++        onCaption = onCaption,
++    )
++}
++
++/** Volume de mídia como slider cápsula vertical (§6). */
++@Composable
++private fun CcVolumeSlider(
++    s: CcScale,
++    modifier: Modifier = Modifier,
++    onCaption: (String) -> Unit = {},
++) {
++    val context = LocalContext.current
++    val audioManager = remember(context) {
++        context.getSystemService(AudioManager::class.java)
++    }
++    var volume by remember {
++        mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
++    }
++    val max = remember {
++        (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1).coerceAtLeast(1)
++    }
++    DisposableEffect(context, audioManager) {
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(c: Context, intent: Intent) {
++                volume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
++            }
++        }
++        context.registerReceiver(
++            receiver,
++            IntentFilter(AudioManager.VOLUME_CHANGED_ACTION),
++            Context.RECEIVER_NOT_EXPORTED,
++        )
++        onDispose { context.unregisterReceiver(receiver) }
++    }
++    fun setTo(fraction: Float) {
++        val target = (fraction * max).roundToInt().coerceIn(0, max)
++        volume = target
++        if (target != (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)) {
++            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
++        }
++    }
++    CcVerticalSlider(
++        fraction = volume.toFloat() / max,
++        icon = rememberVectorPainter(
++            if (volume == 0) Icons.AutoMirrored.Rounded.VolumeOff
++            else Icons.AutoMirrored.Rounded.VolumeUp
++        ),
++        glyphColor = CcSpeaker,
++        s = s,
++        modifier = modifier,
++        onChange = ::setTo,
++        onStop = {},
++        caption = "Volume",
++        onCaption = onCaption,
++    )
++}

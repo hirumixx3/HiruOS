@@ -1,0 +1,35 @@
+# HiruOS patch: vendor/pixel-style
+# base HEAD: 3e1be64f0fdad3b05e268219b806c9ffbfcca8f2
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/config/common.mk b/config/common.mk
+index 248f29f..9caeefb 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -100,7 +100,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
+ 
+ # Use gestures by default
+ PRODUCT_PROPERTY_OVERRIDES += \
+-    ro.boot.vendor.overlay.theme=com.android.internal.systemui.navbar.gestural;com.google.android.systemui.gxoverlay_gms
++    ro.boot.vendor.overlay.theme=com.android.internal.systemui.navbar.threebutton;com.google.android.systemui.gxoverlay_gms
+ 
+ # Resize GBoard ime key height to TARGET_GBOARD_KEY_HEIGHT
+ # Value must be float e.g. 1.2
+diff --git a/rro_overlays/PixelConfigOverlayCommonGMS/res/values/strings.xml b/rro_overlays/PixelConfigOverlayCommonGMS/res/values/strings.xml
+index 923c6cb..18a2ab6 100644
+--- a/rro_overlays/PixelConfigOverlayCommonGMS/res/values/strings.xml
++++ b/rro_overlays/PixelConfigOverlayCommonGMS/res/values/strings.xml
+@@ -44,11 +44,11 @@
+     <string name="config_helpIntentNameKey">EXTRA_PSD_VALUES</string>
+     <string name="config_helpPackageNameKey">genie-eng:app_pkg_name</string>
+     <string name="config_helpPackageNameValue">com.google.android.settings.gphone</string>
+-    <string name="config_icon_mask">M50 0C77.6 0 100 22.4 100 50C100 77.6 77.6 100 50 100C22.4 100 0 77.6 0 50C0 22.4 22.4 0 50 0Z</string>
++    <string name="config_icon_mask">"M100.0 50.0L99.94 61.9L99.77 67.12L99.49 71.15L99.1 74.55L98.59 77.51L97.96 80.16L97.22 82.55L96.35 84.72L95.37 86.7L94.26 88.51L93.03 90.16L91.66 91.66L90.16 93.03L88.51 94.26L86.7 95.37L84.72 96.35L82.55 97.22L80.16 97.96L77.51 98.59L74.55 99.1L71.15 99.49L67.12 99.77L61.9 99.94L50.0 100.0L38.1 99.94L32.88 99.77L28.85 99.49L25.45 99.1L22.49 98.59L19.84 97.96L17.45 97.22L15.28 96.35L13.3 95.37L11.49 94.26L9.84 93.03L8.34 91.66L6.97 90.16L5.74 88.51L4.63 86.7L3.65 84.72L2.78 82.55L2.04 80.16L1.41 77.51L0.9 74.55L0.51 71.15L0.23 67.12L0.06 61.9L0.0 50.0L0.06 38.1L0.23 32.88L0.51 28.85L0.9 25.45L1.41 22.49L2.04 19.84L2.78 17.45L3.65 15.28L4.63 13.3L5.74 11.49L6.97 9.84L8.34 8.34L9.84 6.97L11.49 5.74L13.3 4.63L15.28 3.65L17.45 2.78L19.84 2.04L22.49 1.41L25.45 0.9L28.85 0.51L32.88 0.23L38.1 0.06L50.0 0.0L61.9 0.06L67.12 0.23L71.15 0.51L74.55 0.9L77.51 1.41L80.16 2.04L82.55 2.78L84.72 3.65L86.7 4.63L88.51 5.74L90.16 6.97L91.66 8.34L93.03 9.84L94.26 11.49L95.37 13.3L96.35 15.28L97.22 17.45L97.96 19.84L98.59 22.49L99.1 25.45L99.49 28.85L99.77 32.88L99.94 38.1Z"</string>
+     <string name="config_incidentReportApproverPackage">com.google.android.permissioncontroller</string>
+     <string name="config_powerSaveModeChangedListenerPackage">com.google.android.flipendo</string>
+     <string name="config_preferredSystemImageEditor">com.google.android.apps.pixel.creativeassistant/com.google.android.apps.pixel.creativeassistant.ExternalEditActivity</string>
+-    <string name="config_recentsComponentName">com.google.android.apps.nexuslauncher/com.android.quickstep.RecentsActivity</string>
++    <string name="config_recentsComponentName">com.android.launcher3/com.android.quickstep.RecentsActivity</string>
+     <string name="config_retailDemoPackage">com.google.android.retaildemo</string>
+     <string name="config_retailDemoPackageSignature">6547c73dee150c103980bfdffe55cc9a011d785dd694a5f99afd8205bcaf1f80</string>
+     <string name="config_secondaryHomePackage">com.google.android.apps.nexuslauncher</string>

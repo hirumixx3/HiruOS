@@ -1,0 +1,87 @@
+From 01d6edd5c293a27011173c8a034ddf9e04b2f291 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:39:15 +0000
+Subject: [PATCH] gms: apps Google/EvoX do jeito r8q, sem Files/AS (Hirumisu)
+
+---
+ gms_full.mk                                  | 7 -------
+ product/packages/apps/Chrome-Stub/Android.mk | 2 +-
+ product/packages/apps/Photos/Android.mk      | 2 +-
+ 3 files changed, 2 insertions(+), 9 deletions(-)
+
+diff --git a/gms_full.mk b/gms_full.mk
+index 1af9766..1c2b7a1 100644
+--- a/gms_full.mk
++++ b/gms_full.mk
+@@ -37,8 +37,6 @@ PRODUCT_PACKAGES += \
+ # product/app
+ PRODUCT_PACKAGES += \
+     AiIconsPrebuilt_20260121 \
+-    CalculatorGooglePrebuilt_85011599 \
+-    CalendarGooglePrebuilt \
+     Chrome \
+     Chrome-Stub \
+     DevicePolicyPrebuilt-v10572820 \
+@@ -116,9 +114,7 @@ PRODUCT_PACKAGES += \
+     ConfigUpdater \
+     CustomizationBundlePrebuiltFullVersion \
+     DeviceIntelligenceNetworkPrebuiltAstrea \
+-    DevicePersonalizationAiAiPrebuiltPixel2026 \
+     FamilySpacePrebuilt-v2026 \
+-    FilesPrebuilt \
+     GeminiShell_227 \
+     GoogleDialer \
+     GoogleRestorePrebuilt-v1054408 \
+@@ -127,7 +123,6 @@ PRODUCT_PACKAGES += \
+     PartnerSetupPrebuilt \
+     Phonesky \
+     PrebuiltBugle \
+-    PrebuiltDeskClockGoogle_76060331 \
+     PrebuiltPixelCoreServices \
+     PulsePrebuilt \
+     RelationshipsPrebuilt-301 \
+@@ -150,7 +145,6 @@ PRODUCT_PACKAGES += \
+ 
+ # system/priv-app
+ PRODUCT_PACKAGES += \
+-    DocumentsUIGoogle \
+     GooglePackageInstaller \
+     TagGoogle
+ 
+@@ -172,7 +166,6 @@ PRODUCT_PACKAGES += \
+     GoogleFeedback \
+     GoogleServicesFramework \
+     MoseyApp \
+-    NexusLauncherRelease \
+     PixelSearchPrebuilt_26.02.00 \
+     SetupWizardPixelPrebuilt_cd1a \
+     StorageManagerGoogle \
+diff --git a/product/packages/apps/Chrome-Stub/Android.mk b/product/packages/apps/Chrome-Stub/Android.mk
+index 5b4cdeb..1e9053f 100644
+--- a/product/packages/apps/Chrome-Stub/Android.mk
++++ b/product/packages/apps/Chrome-Stub/Android.mk
+@@ -24,7 +24,7 @@ LOCAL_MODULE_TAGS := optional
+ LOCAL_SRC_FILES := Chrome-Stub.apk
+ LOCAL_CERTIFICATE := PRESIGNED
+ LOCAL_PRODUCT_MODULE := true
+-LOCAL_OVERRIDES_PACKAGES := webview Browser2 Jelly
++LOCAL_OVERRIDES_PACKAGES := webview Browser2
+ LOCAL_MODULE_CLASS := APPS
+ LOCAL_DEX_PREOPT := false
+ LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
+diff --git a/product/packages/apps/Photos/Android.mk b/product/packages/apps/Photos/Android.mk
+index 71f14cb..3f9cb08 100644
+--- a/product/packages/apps/Photos/Android.mk
++++ b/product/packages/apps/Photos/Android.mk
+@@ -24,7 +24,7 @@ LOCAL_MODULE_TAGS := optional
+ LOCAL_SRC_FILES := Photos.apk
+ LOCAL_CERTIFICATE := PRESIGNED
+ LOCAL_PRODUCT_MODULE := true
+-LOCAL_OVERRIDES_PACKAGES := Gallery Gallery2 Gallery3D GalleryNew3D Glimpse PhotoTable
++LOCAL_OVERRIDES_PACKAGES := Gallery Gallery3D GalleryNew3D Glimpse PhotoTable
+ LOCAL_MODULE_CLASS := APPS
+ LOCAL_OPTIONAL_USES_LIBRARIES := com.google.android.chromeos org.apache.http.legacy wear-sdk androidx.window.extensions androidx.window.sidecar
+ LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
+-- 
+2.43.0
+

@@ -1,0 +1,1033 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+index 25ee86022..c2434b1a5 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
+@@ -362,7 +362,7 @@ constructor(
+                             val myUiStyle =
+                                 panelStyle == QsPanelStyle.MYUI ||
+                                     panelStyle == QsPanelStyle.HARMONY ||
+-                                    panelStyle == QsPanelStyle.ONEUI
++                                    (panelStyle == QsPanelStyle.ONEUI || panelStyle == QsPanelStyle.IOS)
+                             SideEffect { myUiQsStyle = myUiStyle }
+                             val oneUiStyle = panelStyle == QsPanelStyle.ONEUI
+                             SideEffect { oneUiQsStyle = oneUiStyle }
+@@ -1012,7 +1012,9 @@ constructor(
+                     }
+ 
+                 val BrightnessSlider: @Composable () -> Unit = {
+-                    if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI) {
++                    if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI ||
++                        LocalQsPanelStyle.current == QsPanelStyle.IOS
++                    ) {
+                         // The One UI pill of the panel, so the collapsed shade does not show the
+                         // stock slider and it keeps its shape as it moves into the panel.
+                         Element(
+@@ -1053,7 +1055,13 @@ constructor(
+                             if (!dualShadeLayout) {
+                                 PanelStyleHeader(headerStyle, title = false)
+                             }
+-                        } else if (!LocalColorOSQsStyle.current) {
++                        } else if (
++                            !LocalColorOSQsStyle.current &&
++                                LocalQsPanelStyle.current != QsPanelStyle.IOS
++                        ) {
++                            // The iOS style has no collapsed quick settings either: the
++                            // notifications side of the split shade is notifications only,
++                            // and the control center is the expanded panel, as on iOS.
+                             QuickQuickSettingsLayout(
+                                 brightness =
+                                     if (viewModel.brightnessInGrid) { {} } else BrightnessSlider,
+@@ -1238,7 +1246,9 @@ constructor(
+             // scroller, as the toolbar of AOSP's dual shade does, instead of at the end.
+             val topEditButton =
+                 dualShadeLayout &&
+-                    (headerStyle != null || LocalQsPanelStyle.current == QsPanelStyle.ONEUI)
++                    (headerStyle != null ||
++                        LocalQsPanelStyle.current == QsPanelStyle.ONEUI ||
++                        LocalQsPanelStyle.current == QsPanelStyle.IOS)
+             if (viewModel.isQsEnabled && (headerStyle != null || topEditButton)) {
+                 // Under the expanded shade header, where the scroller would start the panel.
+                 Box(
+@@ -1565,6 +1575,24 @@ constructor(
+                                     )
+                                     if (!topEditButton) StyledPanelEditButton()
+                                 }
++                            } else if (LocalQsPanelStyle.current == QsPanelStyle.IOS) {
++                                val largeTiles by
++                                    viewModel.quickQuickSettingsViewModel.iconTilesViewModel
++                                        .largeTiles
++                                        .collectAsStateWithLifecycle()
++                                Column {
++                                    IosControlCenterPanel(
++                                        tiles = containerViewModel.tileGridViewModel.tileViewModels,
++                                        largeTileSpecs = largeTiles.map { it.spec }.toSet(),
++                                        brightnessViewModel =
++                                            containerViewModel.brightnessSliderViewModel,
++                                        mediaViewModelFactory = viewModel.mediaViewModelFactory,
++                                        mediaBehavior = viewModel.qsMediaUiBehavior,
++                                        showMedia = viewModel.qsMediaVisible,
++                                        interactive = viewModel.isQsVisibleAndAnyShadeExpanded,
++                                    )
++                                    if (!topEditButton) StyledPanelEditButton()
++                                }
+                             } else if (LocalQsPanelStyle.current == QsPanelStyle.ONEUI) {
+                                 val largeTiles by
+                                     viewModel.quickQuickSettingsViewModel.iconTilesViewModel
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
+index 3724e9cf3..142188f04 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/data/repository/QsPanelStyleRepository.kt
+@@ -52,13 +52,13 @@ constructor(
+     /** The selected [QsPanelStyle]. */
+     val style: StateFlow<QsPanelStyle> =
+         systemSettings
+-            .intSetting(Settings.System.QS_PANEL_STYLE, 0)
++            .intSetting(Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value)
+             .map { QsPanelStyle.of(it) }
+             .distinctUntilChanged()
+             .stateIn(
+                 scope,
+                 SharingStarted.Eagerly,
+-                QsPanelStyle.of(readInt(Settings.System.QS_PANEL_STYLE, 0)),
++                QsPanelStyle.of(readInt(Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value)),
+             )
+ 
+     /** The look of the Remix panel style, a [QsStyle]. */
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
+index 2b9027dea..57fdb6653 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/shared/model/QsPanelStyle.kt
+@@ -25,7 +25,10 @@ enum class QsPanelStyle(val value: Int) {
+     HARMONY(6),
+ 
+     /** The One UI Quick Panel layout ported from PenguinOS. */
+-    ONEUI(7);
++    ONEUI(7),
++
++    /** The iOS-style Control Center, HiruOS default. */
++    IOS(8);
+ 
+     companion object {
+         fun of(value: Int): QsPanelStyle = entries.firstOrNull { it.value == value } ?: DEFAULT
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+index 7112093b1..15551a6bc 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+@@ -1034,7 +1034,7 @@ private fun rememberObservedQsPanelStyle(): QsPanelStyle {
+         return try {
+             QsPanelStyle.of(
+                 Settings.System.getIntForUser(
+-                    contentResolver, Settings.System.QS_PANEL_STYLE, 0,
++                    contentResolver, Settings.System.QS_PANEL_STYLE, QsPanelStyle.IOS.value,
+                     UserHandle.USER_CURRENT
+                 )
+             )
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java b/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
+index 0bae918fd..c9ae77645 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/DualShadeController.java
+@@ -42,6 +42,11 @@ import javax.inject.Inject;
+ /**
+  * Splits the unlocked shade into a notifications panel and a quick settings panel, opened from
+  * either side of the status bar and switched with a horizontal swipe.
++ *
++ * <p>HiruOS: the split shade is the default panel, notifications on one side and the control
++ * center on the other. It is on unless {@link Settings.System#QS_DUAL_SHADE} was explicitly set
++ * to 0, so a fresh install (or a dirty flash that never touched the setting) gets the split
++ * panel with no setup, and the Evolver shade-layout choice still turns it off.
+  */
+ @SysUISingleton
+ public class DualShadeController implements TunerService.Tunable, Dumpable {
+@@ -111,7 +116,7 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
+     public void onTuningChanged(String key, String newValue) {
+         if (DUAL_SHADE.equals(key)) {
+             boolean wasActive = isActive();
+-            mEnabled = TunerService.parseIntegerSwitch(newValue, false);
++            mEnabled = TunerService.parseIntegerSwitch(newValue, true);
+             onActiveMaybeChanged(wasActive);
+         } else if (QS_SWIPE_AREA.equals(key)) {
+             mQsSwipeArea = clampSwipeArea(TunerService.parseInteger(newValue, mDefaultQsSwipeArea));
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
+index 41e6b0163..f1ae1442a 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
+@@ -53,6 +53,9 @@ object ShadeColors {
+     /** Value of [Settings.System.QS_PANEL_STYLE] for the ColorOS panel. */
+     private const val QS_PANEL_STYLE_COLOROS = 2
+ 
++    /** Value of [Settings.System.QS_PANEL_STYLE] for the iOS panel, the HiruOS default. */
++    private const val QS_PANEL_STYLE_IOS = 8
++
+     /** Value of [Settings.System.QS_PANEL_STYLE] for the Nothing panel. */
+     private const val QS_PANEL_STYLE_NOTHING = 3
+ 
+@@ -97,14 +100,14 @@ object ShadeColors {
+      * notification layer of its own. Without blur the opaque panel of the shade color style stays.
+      */
+     private fun glassShade(context: Context, blurSupported: Boolean): Boolean =
+-        blurSupported && (LiquidGlass.isEnabled(context) || isColorOSPanel(context))
++        blurSupported && (LiquidGlass.isEnabled(context) || isGlassPanel(context))
+ 
+     /**
+      * Whether the ColorOS shade owns the shade. Its glass is drawn behind the whole shade by the
+      * scrim behind, so nothing is laid over it, not even the Liquid Glass dim.
+      */
+     private fun colorOsGlass(context: Context, blurSupported: Boolean): Boolean =
+-        blurSupported && isColorOSPanel(context)
++        blurSupported && isGlassPanel(context)
+ 
+     @JvmStatic
+     fun shadePanel(context: Context, blurSupported: Boolean, withScrim: Boolean): Int {
+@@ -278,11 +281,22 @@ object ShadeColors {
+             ) == NOTHING_COLOR_STYLE_FLAT
+     }
+ 
+-    /** The ColorOS panel with the Shade part of the COS experience, which draws its glass. */
+-    private fun isColorOSPanel(context: Context): Boolean =
+-        Settings.System.getIntForUser(
+-            context.contentResolver, Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT
+-        ) == QS_PANEL_STYLE_COLOROS && CosFeatures.isOn(context, CosFeature.Shade)
++    /**
++     * A panel that draws its own glass over the blurred backdrop: the ColorOS panel with the
++     * Shade part of the COS experience, or the iOS panel (the HiruOS default, so an unset
++     * setting counts as it).
++     */
++    private fun isGlassPanel(context: Context): Boolean {
++        val style =
++            Settings.System.getIntForUser(
++                context.contentResolver,
++                Settings.System.QS_PANEL_STYLE,
++                QS_PANEL_STYLE_IOS,
++                UserHandle.USER_CURRENT,
++            )
++        return style == QS_PANEL_STYLE_IOS ||
++            (style == QS_PANEL_STYLE_COLOROS && CosFeatures.isOn(context, CosFeature.Shade))
++    }
+ 
+     private fun invalidateStyle() {
+         styleGeneration++
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+index 270ba007a..05793895e 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+@@ -235,6 +235,9 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     /** Value of {@link Settings.System#QS_PANEL_STYLE} for the ColorOS panel. */
+     private static final int QS_PANEL_STYLE_COLOROS = 2;
+ 
++    /** Value of {@link Settings.System#QS_PANEL_STYLE} for the iOS panel, the HiruOS default. */
++    private static final int QS_PANEL_STYLE_IOS = 8;
++
+     /** The pale veil over the light ColorOS shade glass, which keeps dark text readable on it. */
+     private static final int COLOROS_LIGHT_SHADE_VEIL = 0x59F0F2F7;
+     /** The Liquid Glass settings that change the shade colors, see ShadeColors. */
+@@ -1823,7 +1826,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     }
+ 
+     private int getShadePanelColor() {
+-        if (isColorOSBackdrop()) {
++        if (isGlassBackdrop()) {
+             // The scrim behind draws the ColorOS glass itself, see updateColorOSGlass(), and a
+             // color on top of it would only dim it.
+             return Color.TRANSPARENT;
+@@ -1840,7 +1843,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     private void updateColorOSGlass() {
+         if (mScrimBehind == null) return;
+         final boolean glass = (mState == ScrimState.UNLOCKED || mState == ScrimState.SHADE_LOCKED)
+-                && isColorOSBackdrop();
++                && isGlassBackdrop();
+         if (!glass) {
+             mScrimBehind.setGlass(0, 0);
+         } else if (isNightMode()) {
+@@ -1852,15 +1855,19 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+     }
+ 
+     /**
+-     * Whether the shade has the ColorOS glass behind it: the ColorOS panel style with the Shade
+-     * part of the COS experience, and shade blur that can be used.
++     * Whether the shade has the glass behind it: the ColorOS panel style with the Shade part of
++     * the COS experience, or the iOS panel style (the HiruOS default, so an unset setting counts
++     * as it), and shade blur that can be used. Both sides of the split shade share the blur.
+      */
+-    private boolean isColorOSBackdrop() {
+-        return Flags.notificationShadeBlur() && isShadeBlurCurrentlySupported()
+-                && Settings.System.getIntForUser(mContext.getContentResolver(),
+-                        Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT)
+-                        == QS_PANEL_STYLE_COLOROS
+-                && CosFeatures.isOn(mContext, CosFeature.Shade);
++    private boolean isGlassBackdrop() {
++        if (!Flags.notificationShadeBlur() || !isShadeBlurCurrentlySupported()) {
++            return false;
++        }
++        final int style = Settings.System.getIntForUser(mContext.getContentResolver(),
++                Settings.System.QS_PANEL_STYLE, QS_PANEL_STYLE_IOS, UserHandle.USER_CURRENT);
++        return style == QS_PANEL_STYLE_IOS
++                || (style == QS_PANEL_STYLE_COLOROS
++                        && CosFeatures.isOn(mContext, CosFeature.Shade));
+     }
+ 
+     private boolean isNightMode() {
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt
+new file mode 100644
+index 000000000..22f63b7e5
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt
+@@ -0,0 +1,519 @@
++/*
++ * Copyright (C) 2026 Hirumisu — HiruOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.qs.composefragment
++
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.media.AudioManager
++import android.service.quicksettings.Tile
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.foundation.background
++import androidx.compose.foundation.combinedClickable
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.gestures.detectVerticalDragGestures
++import androidx.compose.foundation.layout.Arrangement.spacedBy
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.rounded.VolumeOff
++import androidx.compose.material.icons.automirrored.rounded.VolumeUp
++import androidx.compose.material.icons.rounded.MusicNote
++import androidx.compose.material3.Icon as MaterialIcon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.painter.Painter
++import androidx.compose.ui.graphics.vector.rememberVectorPainter
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import androidx.lifecycle.compose.LifecycleStartEffect
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.android.systemui.brightness.domain.model.GammaBrightness
++import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
++import com.android.systemui.brightness.ui.viewmodel.Drag
++import com.android.systemui.common.shared.model.Icon
++import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
++import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
++import com.android.systemui.qs.panels.ui.compose.TileListener
++import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
++import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
++import com.android.systemui.qs.shared.style.glassPress
++import com.android.systemui.qs.shared.style.glassRim
++import com.android.systemui.res.R
++import com.android.systemui.util.policy.PolicyRestriction
++import kotlin.math.roundToInt
++import kotlinx.coroutines.launch
++
++private val IosGap = 14.dp
++private val IosCardCorner = 36.dp
++private val IosToggleSize = 62.dp
++
++/** Height of the square modules: the connectivity cluster, the media card and the sliders. */
++private val IosModuleHeight = 166.dp
++
++/** The grey of an off control on the blurred backdrop, as in the iOS Control Center. */
++private val IosOff = Color.White.copy(alpha = 0.18f)
++
++/** Active circle colours per tile, close to the iOS Control Center palette. */
++private fun iosActiveColor(spec: String): Color =
++    when (spec) {
++        "airplane" -> Color(0xFFFF9F0A)
++        "wifi", "internet", "bt", "cell", "nfc" -> Color(0xFF0A84FF)
++        "flashlight" -> Color.White
++        "dark" -> Color(0xFF5E5CE6)
++        "rotation" -> Color(0xFFFF453A)
++        "dnd", "focus" -> Color(0xFF5E5CE6)
++        "battery", "saver" -> Color(0xFFFFD60A)
++        "cast" -> Color(0xFF64D2FF)
++        "hotspot" -> Color(0xFF30D158)
++        "location" -> Color(0xFFBF5AF2)
++        "night", "nightlight" -> Color(0xFFFF9F0A)
++        "caffeine" -> Color(0xFFAC8E68)
++        "mic_modes", "record" -> Color(0xFFFF453A)
++        "qr_code_scanner", "wallet" -> Color(0xFF30D158)
++        else -> Color.White
++    }
++
++@Composable
++private fun IosListenTo(tiles: List<TileViewModel>) {
++    var listening by remember { mutableStateOf(false) }
++    LifecycleStartEffect(Unit) {
++        listening = true
++        onStopOrDispose { listening = false }
++    }
++    TileListener(tiles) { listening }
++}
++
++@Composable
++private fun Modifier.iosCard(corner: Dp = IosCardCorner): Modifier =
++    clip(RoundedCornerShape(corner)).background(glassSurface()).glassRim(RoundedCornerShape(corner))
++
++/**
++ * HiruOS native iOS-style Control Center, the quick settings side of the split shade: the 2x2
++ * connectivity cluster and the media card as square modules, round coloured toggles, the vertical
++ * brightness and volume pills, and wide pills for large tiles. The modules float on the blurred
++ * shade backdrop, as in the iOS Control Center. Default QS panel style of HiruOS.
++ */
++@Composable
++fun IosControlCenterPanel(
++    tiles: List<TileViewModel>,
++    largeTileSpecs: Set<String>,
++    brightnessViewModel: BrightnessSliderViewModel,
++    mediaViewModelFactory: MediaViewModel.Factory,
++    mediaBehavior: MediaUiBehavior,
++    showMedia: Boolean,
++    modifier: Modifier = Modifier,
++    interactive: Boolean = true,
++) {
++    val bySpec = remember(tiles) { tiles.associateBy { it.spec.spec } }
++    // The iOS cluster, in its order: airplane, cellular, Wi-Fi, Bluetooth. A missing one (no
++    // cellular tile on a Wi-Fi-only build, say) is filled from the next connectivity tile.
++    val connectivity =
++        remember(bySpec) {
++            val wifi = bySpec["wifi"] ?: bySpec["internet"]
++            val picked =
++                listOfNotNull(bySpec["airplane"], bySpec["cell"], wifi, bySpec["bt"])
++                    .distinct()
++                    .toMutableList()
++            for (spec in listOf("nfc", "hotspot", "internet", "wifi")) {
++                if (picked.size >= 4) break
++                bySpec[spec]?.let { if (it !in picked) picked.add(it) }
++            }
++            picked.take(4)
++        }
++    val rest = remember(tiles, connectivity) { tiles.filterNot { it in connectivity } }
++    val toggles = remember(rest, largeTileSpecs) { rest.filterNot { it.spec.spec in largeTileSpecs } }
++    val pills = remember(rest, largeTileSpecs) { rest.filter { it.spec.spec in largeTileSpecs } }
++    IosListenTo(tiles)
++
++    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = spacedBy(IosGap)) {
++        Row(horizontalArrangement = spacedBy(IosGap)) {
++            if (connectivity.isNotEmpty()) {
++                IosConnectivityCard(
++                    connectivity,
++                    interactive,
++                    Modifier.weight(1f).height(IosModuleHeight),
++                )
++            }
++            Box(Modifier.weight(1f).height(IosModuleHeight)) {
++                if (showMedia) {
++                    OneUiMediaCard(
++                        mediaViewModelFactory,
++                        mediaBehavior,
++                        modifier = Modifier.fillMaxSize(),
++                        interactive = interactive,
++                        height = IosModuleHeight,
++                        empty = { IosIdleMedia(Modifier.fillMaxSize()) },
++                    )
++                } else {
++                    IosIdleMedia(Modifier.fillMaxSize())
++                }
++            }
++        }
++        if (toggles.isNotEmpty()) {
++            Column(
++                modifier = Modifier.fillMaxWidth().iosCard().padding(vertical = 18.dp),
++                verticalArrangement = spacedBy(16.dp),
++            ) {
++                toggles.chunked(4).forEach { row ->
++                    Row(modifier = Modifier.fillMaxWidth()) {
++                        row.forEach { tile ->
++                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++                                IosToggle(tile, IosToggleSize, interactive)
++                            }
++                        }
++                        repeat(4 - row.size) { Box(Modifier.weight(1f)) }
++                    }
++                }
++            }
++        }
++        Row(horizontalArrangement = spacedBy(IosGap)) {
++            IosBrightnessSlider(
++                brightnessViewModel,
++                Modifier.weight(1f).height(IosModuleHeight),
++            )
++            IosVolumeSlider(Modifier.weight(1f).height(IosModuleHeight))
++        }
++        pills.chunked(2).forEach { row ->
++            Row(horizontalArrangement = spacedBy(IosGap)) {
++                row.forEach { IosPill(it, Modifier.weight(1f).height(80.dp)) }
++                if (row.size == 1) Box(Modifier.weight(1f))
++            }
++        }
++    }
++}
++
++@Composable
++private fun IosConnectivityCard(
++    tiles: List<TileViewModel>,
++    interactive: Boolean,
++    modifier: Modifier = Modifier,
++) {
++    Column(
++        modifier = modifier.iosCard().padding(16.dp),
++        verticalArrangement = spacedBy(14.dp),
++    ) {
++        tiles.chunked(2).forEach { row ->
++            Row(
++                modifier = Modifier.fillMaxWidth().weight(1f),
++                verticalAlignment = Alignment.CenterVertically,
++            ) {
++                row.forEach { tile ->
++                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++                        IosToggle(tile, 60.dp, interactive)
++                    }
++                }
++                repeat(2 - row.size) { Box(Modifier.weight(1f)) }
++            }
++        }
++    }
++}
++
++@Composable
++private fun IosToggle(tile: TileViewModel, size: Dp, interactive: Boolean) {
++    val (uiState, icon) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    val unavailable = uiState.visualState == Tile.STATE_UNAVAILABLE
++    val background by
++        animateColorAsState(
++            if (active) iosActiveColor(tile.spec.spec) else IosOff,
++            label = "IosToggle",
++        )
++    Box(
++        modifier =
++            Modifier.size(size)
++                .alpha(if (unavailable) 0.35f else 1f)
++                .glassPress()
++                .clip(CircleShape)
++                .background(background)
++                .glassRim(CircleShape, if (active) 0.7f else 1f)
++                .semantics { contentDescription = uiState.label }
++                .then(
++                    if (interactive && !unavailable) {
++                        Modifier.combinedClickable(
++                            onClick = { tile.primaryAction(uiState) },
++                            onLongClick = { tile.detailsOrSettings(uiState) },
++                        )
++                    } else {
++                        Modifier
++                    }
++                ),
++        contentAlignment = Alignment.Center,
++    ) {
++        SmallTileContent(
++            iconProvider = { icon },
++            color = if (active && tile.spec.spec == "flashlight") Color.Black else Color.White,
++            size = { size * 0.44f },
++        )
++    }
++}
++
++@Composable
++private fun IosPill(tile: TileViewModel, modifier: Modifier = Modifier) {
++    val (uiState, icon) = rememberTileState(tile)
++    val active = uiState.visualState == Tile.STATE_ACTIVE
++    Row(
++        modifier =
++            modifier
++                .glassPress()
++                .iosCard(40.dp)
++                .combinedClickable(
++                    onClick = { tile.primaryAction(uiState) },
++                    onLongClick = { tile.detailsOrSettings(uiState) },
++                )
++                .padding(start = 12.dp, end = 16.dp),
++        horizontalArrangement = spacedBy(12.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        IosDisc(icon, active, tile.spec.spec, 52.dp)
++        Column(Modifier.weight(1f)) {
++            Text(
++                text = uiState.label,
++                color = MaterialTheme.colorScheme.onSurface,
++                style = MaterialTheme.typography.titleSmall,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++            if (uiState.secondaryLabel.isNotBlank()) {
++                Text(
++                    text = uiState.secondaryLabel,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    style = MaterialTheme.typography.bodySmall,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun IosDisc(icon: Icon, active: Boolean, spec: String, size: Dp) {
++    val background by
++        animateColorAsState(
++            if (active) iosActiveColor(spec) else IosOff,
++            label = "IosDisc",
++        )
++    Box(
++        modifier =
++            Modifier.size(size)
++                .clip(CircleShape)
++                .background(background)
++                .glassRim(CircleShape, if (active) 0.7f else 1f),
++        contentAlignment = Alignment.Center,
++    ) {
++        SmallTileContent(
++            iconProvider = { icon },
++            color = if (active && spec == "flashlight") Color.Black else Color.White,
++            size = { size * 0.46f },
++        )
++    }
++}
++
++@Composable
++private fun IosIdleMedia(modifier: Modifier = Modifier) {
++    Column(
++        modifier = modifier.iosCard().padding(20.dp),
++        verticalArrangement = spacedBy(12.dp),
++    ) {
++        MaterialIcon(
++            imageVector = Icons.Rounded.MusicNote,
++            contentDescription = null,
++            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++            modifier = Modifier.size(36.dp),
++        )
++        Text(
++            text = stringResource(R.string.oneui_play_music),
++            color = MaterialTheme.colorScheme.onSurface,
++            style = MaterialTheme.typography.titleSmall,
++            maxLines = 2,
++            overflow = TextOverflow.Ellipsis,
++        )
++    }
++}
++
++/**
++ * The iOS vertical slider pill: a white fill rising from the bottom over a translucent track,
++ * with its glyph at the bottom, on the fill.
++ */
++@Composable
++private fun IosVerticalSlider(
++    fraction: Float,
++    icon: Painter,
++    onChange: (Float) -> Unit,
++    onStop: (Float) -> Unit,
++    modifier: Modifier = Modifier,
++    onBlocked: (() -> Unit)? = null,
++) {
++    fun at(y: Float, height: Int) = (1f - y / height).coerceIn(0f, 1f)
++    // The gesture detectors outlive a recomposition, so they read the latest state through these.
++    val currentFraction by rememberUpdatedState(fraction)
++    val currentOnChange by rememberUpdatedState(onChange)
++    val currentOnStop by rememberUpdatedState(onStop)
++    val currentOnBlocked by rememberUpdatedState(onBlocked)
++    Box(
++        modifier =
++            modifier
++                .clip(RoundedCornerShape(IosCardCorner))
++                .background(IosOff)
++                .glassRim(RoundedCornerShape(IosCardCorner))
++                .pointerInput(Unit) {
++                    detectTapGestures {
++                        val blocked = currentOnBlocked
++                        if (blocked != null) {
++                            blocked()
++                        } else {
++                            val f = at(it.y, size.height)
++                            currentOnChange(f)
++                            currentOnStop(f)
++                        }
++                    }
++                }
++                .pointerInput(Unit) {
++                    var last = 0f
++                    detectVerticalDragGestures(
++                        onDragStart = { last = currentFraction },
++                        onDragEnd = { if (currentOnBlocked == null) currentOnStop(last) },
++                        onDragCancel = { if (currentOnBlocked == null) currentOnStop(last) },
++                    ) { change, _ ->
++                        if (currentOnBlocked == null) {
++                            change.consume()
++                            last = at(change.position.y, size.height)
++                            currentOnChange(last)
++                        }
++                    }
++                },
++        contentAlignment = Alignment.BottomCenter,
++    ) {
++        Box(
++            Modifier.fillMaxWidth()
++                .fillMaxHeight(fraction.coerceIn(0f, 1f))
++                .clip(RoundedCornerShape(IosCardCorner))
++                .background(Color.White)
++        )
++        MaterialIcon(
++            painter = icon,
++            contentDescription = null,
++            tint = Color(0xFF1C1B1F),
++            modifier = Modifier.padding(bottom = 20.dp).size(28.dp),
++        )
++    }
++}
++
++@Composable
++private fun IosBrightnessSlider(
++    viewModel: BrightnessSliderViewModel,
++    modifier: Modifier = Modifier,
++) {
++    val gamma = viewModel.currentBrightness.value
++    val min = viewModel.minBrightness.value
++    val max = viewModel.maxBrightness.value
++    val restriction by
++        viewModel.policyRestriction.collectAsStateWithLifecycle(
++            initialValue = PolicyRestriction.NoRestriction
++        )
++    val scope = rememberCoroutineScope()
++    var dragging by remember { mutableStateOf<Float?>(null) }
++    // Hold an empty track until the first real value.
++    val fraction =
++        dragging
++            ?: if (gamma == BrightnessSliderViewModel.initialValue.value) 0f
++            else (gamma - min).toFloat() / (max - min).coerceAtLeast(1)
++    fun gammaAt(f: Float) = GammaBrightness((min + f * (max - min)).roundToInt())
++
++    IosVerticalSlider(
++        fraction = fraction,
++        icon = painterResource(R.drawable.ic_brightness_full),
++        modifier = modifier,
++        onChange = { f ->
++            dragging = f
++            scope.launch { viewModel.onDrag(Drag.Dragging(gammaAt(f))) }
++        },
++        onStop = { f ->
++            dragging = null
++            scope.launch { viewModel.onDrag(Drag.Stopped(gammaAt(f))) }
++        },
++        onBlocked =
++            (restriction as? PolicyRestriction.Restricted)?.let {
++                { viewModel.showPolicyRestrictionDialog(it) }
++            },
++    )
++}
++
++/** Media volume as the iOS vertical slider pill. */
++@Composable
++private fun IosVolumeSlider(modifier: Modifier = Modifier) {
++    val context = LocalContext.current
++    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
++    var volume by
++        remember {
++            mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
++        }
++    val max = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
++    DisposableEffect(context, audioManager) {
++        val receiver =
++            object : BroadcastReceiver() {
++                override fun onReceive(context: Context, intent: Intent) {
++                    volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
++                }
++            }
++        context.registerReceiver(
++            receiver,
++            IntentFilter(AudioManager.VOLUME_CHANGED_ACTION),
++            Context.RECEIVER_NOT_EXPORTED,
++        )
++        onDispose { context.unregisterReceiver(receiver) }
++    }
++    fun setTo(fraction: Float) {
++        val target = (fraction * max).roundToInt().coerceIn(0, max)
++        volume = target
++        if (target != audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)) {
++            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
++        }
++    }
++    IosVerticalSlider(
++        fraction = volume.toFloat() / max,
++        icon =
++            rememberVectorPainter(
++                if (volume == 0) Icons.AutoMirrored.Rounded.VolumeOff
++                else Icons.AutoMirrored.Rounded.VolumeUp
++            ),
++        modifier = modifier,
++        onChange = ::setTo,
++        onStop = {},
++    )
++}
+diff --git a/res/values/evolution_arrays.xml b/res/values/evolution_arrays.xml
+index 1ccc341..fb70212 100644
+--- a/res/values/evolution_arrays.xml
++++ b/res/values/evolution_arrays.xml
+@@ -103,7 +103,7 @@
+ 
+     <!-- Themes/Boot animation -->
+    <string-array name="themes_boot_animation_entries">
+-        <item>Evolution X</item>
++        <item>HiruOS</item>
+         <item>AOKP</item>
+         <item>CyanogenMod</item>
+         <item>ctOS</item>
+@@ -111,8 +111,8 @@
+         <item>Dirty Unicorns</item>
+         <item>Google</item>
+         <item>PAC-ROM</item>
+-        <item>Prism (Evolution X)</item>
+-        <item>Dynamic Prism (Evolution X)</item>
++        <item>Prism (HiruOS)</item>
++        <item>Dynamic Prism (HiruOS)</item>
+         <item>Resurrection Remix</item>
+         <item>SlimRoms</item>
+         <item>Valorant</item>
+@@ -1029,6 +1029,7 @@
+         <item>5</item>
+         <item>6</item>
+         <item>7</item>
++        <item>8</item>
+     </string-array>
+ 
+     <!-- Plug-in charging animation -->
+@@ -1164,6 +1165,7 @@
+         <item>@string/qs_panel_style_myui</item>
+         <item>@string/qs_panel_style_harmony</item>
+         <item>@string/qs_panel_style_oneui</item>
++        <item>@string/qs_panel_style_ios</item>
+     </string-array>
+ 
+     <string-array name="qs_panel_style_values" translatable="false">
+diff --git a/res/values/evolution_strings.xml b/res/values/evolution_strings.xml
+index a7b0f9c..42c780b 100644
+--- a/res/values/evolution_strings.xml
++++ b/res/values/evolution_strings.xml
+@@ -5,7 +5,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Evolver -->
+-    <string name="evolver_dashboard_title">The Evolver</string>
++    <string name="evolver_dashboard_title">HiruOS</string>
+     <string name="evolver_dashboard_summary">Pixel at heart. Yours by design</string>
+ 
+     <!-- Categories -->
+@@ -22,7 +22,7 @@
+     <string name="power_menu_summary">Actions, lock screen</string>
+     <string name="miscellaneous_title">Miscellaneous</string>
+     <string name="miscellaneous_summary">Spoofing hub, developer options</string>
+-    <string name="about_title">Evolution X</string>
++    <string name="about_title">HiruOS</string>
+     <string name="about_summary">About our ROM</string>
+     <string name="gestures_category_title">Gestures</string>
+ 
+@@ -548,7 +548,7 @@
+     <string name="status_bar_logo_position_right">Right</string>
+     <string name="status_bar_logo_style_title">Logo style</string>
+     <string name="status_bar_logo_style_summary">Select a custom logo to display</string>
+-    <string name="status_bar_logo_style_evolution">Evolution X</string>
++    <string name="status_bar_logo_style_evolution">HiruOS</string>
+     <string name="status_bar_logo_style_android">Android</string>
+     <string name="status_bar_logo_style_adidas">Adidas</string>
+     <string name="status_bar_logo_style_alien">Alien</string>
+@@ -836,6 +836,7 @@
+     <string name="qs_panel_style_myui" translatable="false">MyUI</string>
+     <string name="qs_panel_style_harmony" translatable="false">Harmony</string>
+     <string name="qs_panel_style_oneui" translatable="false">One UI</string>
++    <string name="qs_panel_style_ios" translatable="false">iOS Control Center (HiruOS)</string>
+     <string name="qs_remix_style_title">Remix style</string>
+     <string name="qs_remix_style_stock" translatable="false">Stock</string>
+     <string name="qs_remix_style_remix" translatable="false">Remix</string>
+@@ -1343,7 +1344,7 @@
+     <string name="ts_verification_leaf_count">%1$d leaf</string>
+     <string name="ts_verification_skip_count">%1$d skip</string>
+     <string name="ts_fetch_keybox">Fetch latest keybox</string>
+-    <string name="ts_fetch_keybox_summary">Download keybox from Evolution X servers</string>
++    <string name="ts_fetch_keybox_summary">Download keybox from HiruOS servers</string>
+     <string name="ts_fetch_keybox_fetching">Fetching keybox…</string>
+     <string name="ts_fetch_keybox_success">Latest keybox fetched successfully</string>
+     <string name="ts_fetch_keybox_failed">Fetch failed: %s</string>
+@@ -1360,7 +1361,7 @@
+     <string name="ts_expiring_soon_message">This keybox\'s certificate expires on %1$s. It currently passes integrity but will stop working after expiry. Replace it now with the latest keybox?</string>
+     <string name="ts_expiry_unknown">unknown expiry</string>
+     <string name="ts_untrusted_root_title">Unrecognized keybox root</string>
+-    <string name="ts_untrusted_root_message">This keybox has a certificate chain rooted at an authority not recognized by Evolution X. It may still pass Strong Integrity on some devices. Keep it installed or replace it with the latest keybox?</string>
++    <string name="ts_untrusted_root_message">This keybox has a certificate chain rooted at an authority not recognized by HiruOS. It may still pass Strong Integrity on some devices. Keep it installed or replace it with the latest keybox?</string>
+     <string name="ts_untrusted_root_keep">Keep</string>
+     <string name="ts_untrusted_root_replace">Replace</string>
+ 
+@@ -1634,7 +1635,7 @@
+     <string name="theme_customization_icon_pack_summary">Set custom icon pack style</string>
+ 
+     <!-- About -->
+-    <string name="about_info">Evolution X is a custom Android ROM that aims to replicate the Google Pixel experience with added customization. Based on the LineageOS Project.</string>
++    <string name="about_info">HiruOS is a custom Android ROM by Hirumisu, based on Android and the LineageOS Project, made for the Galaxy S20 FE (r8q).</string>
+     <string name="about_website_title">Website</string>
+     <string name="about_website_summary">Visit our site for updates</string>
+     <string name="about_x_title" translatable="false">X</string>
+@@ -1643,19 +1644,19 @@
+     <string name="about_discord_summary">Chat with us on Discord</string>
+     <string name="about_github_title" translatable="false">GitHub</string>
+     <string name="about_github_summary">Browse our code on GitHub</string>
+-    <string name="about_founders_title">Founders</string>
++    <string name="about_founders_title">Desenvolvedor principal</string>
+     <string name="about_team_members_title">Team members</string>
+     <string name="about_remembering_title">Remembering</string>
+-    <string name="about_founder_1_title" translatable="false">Joey</string>
+-    <string name="about_founder_1_summary" translatable="false">Founder / Lead Developer</string>
++    <string name="about_founder_1_title" translatable="false">Hirumisu</string>
++    <string name="about_founder_1_summary" translatable="false">Dev principal — criador do HiruOS</string>
+     <string name="about_founder_3_title" translatable="false">Akito Mizukito</string>
+     <string name="about_founder_3_summary" translatable="false">Co-founder / Project Manager</string>
+-    <string name="about_member_1_title" translatable="false">TechPanelGM</string>
+-    <string name="about_member_1_summary" translatable="false">Project Manager / Maintainer</string>
+-    <string name="about_member_2_title" translatable="false">Aidan Warner</string>
+-    <string name="about_member_2_summary" translatable="false">Infrastructure Manager</string>
+-    <string name="about_member_3_title" translatable="false">Onelots</string>
+-    <string name="about_member_3_summary" translatable="false">Maintainer relations / Maintainer</string>
++    <string name="about_member_1_title" translatable="false">fwlta</string>
++    <string name="about_member_1_summary" translatable="false">Equipe HiruOS</string>
++    <string name="about_member_2_title" translatable="false">Skye</string>
++    <string name="about_member_2_summary" translatable="false">Equipe HiruOS</string>
++    <string name="about_member_3_title" translatable="false">M</string>
++    <string name="about_member_3_summary" translatable="false">Equipe HiruOS</string>
+     <string name="about_member_4_title" translatable="false">Manidweep</string>
+     <string name="about_member_4_summary" translatable="false">Maintainer relations / Maintainer</string>
+     <string name="about_member_5_title" translatable="false">Apelete Seketeli</string>
+@@ -1813,7 +1814,7 @@
+     <string name="emoji_delete_download">Delete download</string>
+     <string name="emoji_catalog_error">Couldn\'t load the online emoji styles. Check your connection.</string>
+     <string name="emoji_catalog_retry">Retry</string>
+-    <string name="emoji_picker_footer">Emoji styles are downloaded from Evolution X\'s theme repository and kept on the device, so you can switch between them without downloading again. You can also add your own .ttf emoji font of up to 128 MB, for example from an emoji Magisk module (system/fonts/NotoColorEmoji.ttf). Any emoji a font lacks still come from the system emoji.</string>
++    <string name="emoji_picker_footer">Emoji styles are downloaded from HiruOS\'s theme repository and kept on the device, so you can switch between them without downloading again. You can also add your own .ttf emoji font of up to 128 MB, for example from an emoji Magisk module (system/fonts/NotoColorEmoji.ttf). Any emoji a font lacks still come from the system emoji.</string>
+     <string name="font_picker_footer">Font styles provided by the system are listed first. To use your own, tap Add font and choose a .ttf or .otf file of up to 64 MB, or download one from Google Fonts. A custom font is used for all system and app text that uses the standard UI fonts, and a reboot is needed to apply it everywhere.</string>
+     <string name="online_fonts_footer">Fonts come from Google Fonts and are free to use. Tap one to download and preview it, pick another style with the chips, then tap Apply. Only the chosen style is installed, and a reboot is needed to apply it everywhere.</string>
+     <string name="emoji_error_download">Couldn\'t download the emoji font. Check your connection and try again.</string>
+diff --git a/res/xml/evolution_settings_qs_panel_style.xml b/res/xml/evolution_settings_qs_panel_style.xml
+index c1e7141..70cd6b2 100644
+--- a/res/xml/evolution_settings_qs_panel_style.xml
++++ b/res/xml/evolution_settings_qs_panel_style.xml
+@@ -19,7 +19,7 @@
+         android:title="@string/qs_panel_style_title"
+         android:entries="@array/qs_panel_style_entries"
+         android:entryValues="@array/qs_panel_style_values"
+-        android:defaultValue="0" />
++        android:defaultValue="8" />
+ 
+     <!-- The rows of the looks are added by QsPanelStyleSettings. -->
+     <PreferenceCategory
+diff --git a/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java b/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
+index 639d90b..843439c 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
+@@ -83,7 +83,7 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+         addRemixLooks(resolver);
+ 
+         final int panelStyle = Settings.System.getIntForUser(resolver,
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT);
+         updatePanelStylePrefs(panelStyle);
+         bindStyleThumbs(resolver, panelStyle);
+     }
+@@ -103,7 +103,7 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+         mQsStylePreview.setRemixLook(Settings.System.getIntForUser(resolver,
+                 KEY_QS_REMIX_STYLE, QsStylePreviewView.LOOK_STOCK, UserHandle.USER_CURRENT));
+         mQsStylePreview.setStyle(Settings.System.getIntForUser(resolver,
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT));
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT));
+     }
+ 
+     // One row per look, each drawn with its own preview, so a look can be told apart without
+diff --git a/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java b/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
+index 51287e7..b3a6c04 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
+@@ -158,7 +158,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
+         super.onResume();
+         updatePanelStyleSummary();
+         boolean split = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT) != 0;
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT) != 0;
+         mShadeLayout.setSummary(split ? R.string.shade_layout_split
+                 : R.string.shade_layout_combined);
+     }
+@@ -169,7 +169,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
+             return;
+         }
+         final int style = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT);
+         final String[] values = getResources().getStringArray(R.array.qs_panel_style_values);
+         final String[] entries = getResources().getStringArray(R.array.qs_panel_style_entries);
+         for (int i = 0; i < values.length && i < entries.length; i++) {
+diff --git a/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java b/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
+index a56df9d..b4a8c61 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
+@@ -28,7 +28,7 @@ public class ShadeLayoutSettings extends SettingsPreferenceFragment {
+     public static void reset(Context context) {
+         ContentResolver resolver = context.getContentResolver();
+         Settings.System.putIntForUser(resolver,
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+                 Settings.System.QS_DUAL_SHADE_SWIPE_AREA, 25, UserHandle.USER_CURRENT);
+     }
+diff --git a/src/org/evolution/settings/fragments/statusbar/StatusBar.java b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+index 2864cda..fdddce6 100644
+--- a/src/org/evolution/settings/fragments/statusbar/StatusBar.java
++++ b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+@@ -154,7 +154,7 @@ public class StatusBar extends SettingsPreferenceFragment implements
+         mQuickPulldown.setOnPreferenceChangeListener(this);
+         updateQuickPulldownSummary(mQuickPulldown.getIntValue(0));
+         if (Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT) != 0) {
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT) != 0) {
+             mQuickPulldown.setEnabled(false);
+             mQuickPulldown.setSummary(R.string.shade_layout_quick_pulldown_unavailable);
+         }
+diff --git a/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt b/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
+index 454f187..21714b5 100644
+--- a/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
++++ b/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
+@@ -31,7 +31,7 @@ class ShadeLayoutPreference @JvmOverloads constructor(
+     override fun onAttached() {
+         super.onAttached()
+         split = Settings.System.getIntForUser(
+-            context.contentResolver, Settings.System.QS_DUAL_SHADE, 0,
++            context.contentResolver, Settings.System.QS_DUAL_SHADE, 1,
+             UserHandle.USER_CURRENT) != 0
+         notifyDependencyChange(shouldDisableDependents())
+     }

@@ -1,0 +1,34 @@
+From 386b2d3c5945f323fcf7036ea142682c2d89e203 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:39:15 +0000
+Subject: [PATCH] vendor: ajustes EvoX r8q (Hirumisu)
+
+---
+ config/common.mk | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/config/common.mk b/config/common.mk
+index d118f62..a4f4529 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -212,8 +212,7 @@ endif
+ 
+ ifeq ($(PRODUCT_IS_AUTOMOTIVE),)
+ PRODUCT_PACKAGES += \
+-    LineageParts \
+-    LineageSetupWizard
++    LineageParts
+ endif
+ 
+ PRODUCT_PACKAGES += \
+@@ -343,7 +342,6 @@ PRODUCT_DEXPREOPT_SPEED_APPS += \
+     Launcher3QuickStep \
+     Settings \
+     CarSystemUI \
+-    NexusLauncherRelease \
+     SettingsGoogle \
+     SystemUIGoogle \
+     SystemUI
+-- 
+2.43.0
+

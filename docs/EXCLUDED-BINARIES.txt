@@ -1,0 +1,190 @@
+# Files deliberately NOT uploaded: private signing keys, proprietary/large binaries,
+# binary assets (connector push is text-only), backups, nested repos.
+# path<TAB>size_bytes<TAB>md5(- = not hashed, large)<TAB>reason
+build/make/target/product/security/bluetooth.pk8	1218	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/bluetooth.x509.pem	1216	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/media.pk8	1217	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/media.x509.pem	1204	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/networkstack.pk8	1218	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/networkstack.x509.pem	1224	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/nfc.pk8	1216	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/nfc.x509.pem	1200	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/platform.pk8	1217	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/platform.x509.pem	1212	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/releasekey.pk8	1217	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/releasekey.x509.pem	1220	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/sdk_sandbox.pk8	1217	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/sdk_sandbox.x509.pem	1220	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/shared.pk8	1217	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/shared.x509.pem	1208	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/testkey.pk8	1216	-	signing key/cert - NEVER uploaded
+build/make/target/product/security/testkey.x509.pem	1212	-	signing key/cert - NEVER uploaded
+device/samsung/r8q/launcher/Launcher3QuickStep.apk	22108289	-	untracked binary/backup - excluded
+frameworks/base/packages/SystemUI/src/com/android/systemui/qs/composefragment/IosControlCenter.kt.bak14	43509	cb31de649fc5489139967fc8a1fa34ab	untracked binary/backup - excluded
+frameworks/base/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt.bak14	113598	d9e978257413279f695aceac5e9cafdf	untracked binary/backup - excluded
+kernel/samsung/sm8250/KernelSU	-1	-	nested git repo https://github.com/doubledashdot/sKernelSU @ 714d4be749b83fd90cc7a2fcca8f95d7474083fc dirty_lines=0
+kernel/samsung/sm8250/drivers/kernelsu	-1	-	symlink -> ../KernelSU/kernel
+packages/apps/Aperture/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	1831	a8faf25e327ea15c2d627c7057805254	untracked binary/backup - excluded
+packages/apps/Aperture/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	14057	19ad3592c8d64f122d48d889266d5d83	untracked binary/backup - excluded
+packages/apps/Aperture/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	6276	24a7abf5bcd3e4a39f228a5a326f18de	untracked binary/backup - excluded
+packages/apps/Contacts/res/drawable-xxxhdpi/ic_launcher_background.png	1811	7bbf81fa3dde8f799d457dbb7621463f	untracked binary/backup - excluded
+packages/apps/Contacts/res/drawable-xxxhdpi/ic_launcher_foreground.png	12791	0963e23420ae47e5df351293d0d79be8	untracked binary/backup - excluded
+packages/apps/Contacts/res/drawable-xxxhdpi/ic_launcher_monochrome.png	8138	5d12d9be9a3e30bf6d007d4a32421dba	untracked binary/backup - excluded
+packages/apps/DeskClock/res/drawable-xxxhdpi/ic_launcher_background.png	1710	4a697df35dd4648db4767bdc019df1ac	untracked binary/backup - excluded
+packages/apps/DeskClock/res/drawable-xxxhdpi/ic_launcher_foreground.png	24445	4f801e1d490c5b47eda1a2705e196fe7	untracked binary/backup - excluded
+packages/apps/DeskClock/res/drawable-xxxhdpi/ic_launcher_monochrome.png	9030	bc485320cfef226fd57412424f795375	untracked binary/backup - excluded
+packages/apps/Dialer/java/com/android/dialer/app/res/drawable-xxxhdpi/ic_launcher_background.png	9873	4fd2439cab59399f83e7277b4de6a669	untracked binary/backup - excluded
+packages/apps/Dialer/java/com/android/dialer/app/res/drawable-xxxhdpi/ic_launcher_foreground.png	7054	4cdbfb9c2d3abbfa2275c952f8e2beee	untracked binary/backup - excluded
+packages/apps/Dialer/java/com/android/dialer/app/res/drawable-xxxhdpi/ic_launcher_monochrome.png	7342	884ccedbd755f8e4cd6a1a2087f19dcb	untracked binary/backup - excluded
+packages/apps/DocumentsUI/res/drawable-xxxhdpi/ic_launcher_background.png	1710	f71d13fe063b381e820c3cba93735192	untracked binary/backup - excluded
+packages/apps/DocumentsUI/res/drawable-xxxhdpi/ic_launcher_foreground.png	5764	a2492b7895bf935fed116bd91938aa64	untracked binary/backup - excluded
+packages/apps/DocumentsUI/res/drawable-xxxhdpi/ic_launcher_monochrome.png	3421	494fda27b43da97273c5f589fe32f75b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	1710	f71d13fe063b381e820c3cba93735192	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	12138	e8728f19ba9b888bd8a2491e879dc5f7	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	8626	7967dc9848d488e6f2c9264aaf62f4e4	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_01.png	3082	e857c2f359e9ede52fe65f3cc66d136b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_02.png	6087	59b4bb3b2047ac65f096b6eb7debc19d	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_03.png	7401	d947a975834024657023546e5bdccc9f	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_04.png	4628	bca578b9c579aa25babf3e8e8bfcd022	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_05.png	6340	497a66dadfed8f09fb9ff22129367ebb	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_06.png	8180	b44cd3b7daee56c6c0a6033b474597ad	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_07.png	4825	fe55e478a9d8ca0c8770a1f99bd3c886	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_08.png	8743	5587d8f5b796eeaa81e988b27391ba75	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_09.png	8154	bcf9b250457c2b08b0cdea6da36aa894	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_10.png	9137	961ec672858e60bae83d66da647a68f4	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_11.png	4387	4664270e234d8b73021d270f4fa5b7d8	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_12.png	7228	a6a482377104cb4c502b211563a6db80	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_13.png	8923	c24a441a9050d4a800fa0d321e9fee6c	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_14.png	5963	163f537baacc3b2fd3f030cf8b7db14d	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_15.png	7905	ce4347e8867770e923592d6b0fec5b8b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_16.png	9568	e7acf8d7f5d9ab6e6ff4a4ac5cde93ad	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_17.png	6141	cec73ee73802a6845a8d62a8e8c3534b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_18.png	10506	67f21ca5e93c50a4c8f3be965802125c	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_19.png	9503	8f44b53d29e9c564784d996325f2419f	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_20.png	11481	c4cd5281e271499e9fa4e8f2709a4878	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_21.png	7457	dddd0e8a97c21161bae7d8cdc312d416	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_22.png	9481	077945ca4092195ba8495fbc1565a72f	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_23.png	11126	e582c3f7bcf8f16d71cf48ead2e433fd	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_24.png	8792	b8a2e2f62f00c5c0381c534bccd0f6e5	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_25.png	10451	2791f894b70f1144547c8132d979c5ef	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_26.png	12131	c84529672dcdd934525c4708f893c200	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_27.png	8946	f2047655582f21824e94bfe6ef5aa3f5	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_28.png	12662	2777082580081e0180fda0e67a91b3bf	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_29.png	11887	75c45881ff1166c537526d3bc939df1c	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_30.png	12779	88e813180a315b7c7b93f49320530ea7	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_dyn_day_31.png	8984	72d6e864088afb04c97803f8b9ae917b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_01.png	2429	3dd0c7ca86692b7187038308686e9b5f	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_02.png	3886	1ce9c14255301b692366d550629ca199	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_03.png	4949	9a128eeecf976f233e82070bb4472af5	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_04.png	3468	cbd33cd14074a0e98a5ed3fe30809005	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_05.png	4356	bca3ab3724bd41e4fce65a784e92a5bb	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_06.png	5415	9f40f1d7a4bb1b1f12901b61253bb834	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_07.png	3290	a3a96a75604a3ee8e862f6208245fd90	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_08.png	5575	406c741bc90f59d02e3ce914be517db2	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_09.png	5425	ae2055119c7a0f72d5b38220c42c372a	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_10.png	6224	0bdb42f73632402951e17febb0763937	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_11.png	3305	d4bca13a58632d7deebd815f78ad8607	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_12.png	5055	7e09950dfa5fc80b4c98fa4439b829c6	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_13.png	6095	3735a810ff69c4e5ee44e7cc6cf268d3	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_14.png	4360	3422d2437fea7e8b186ef5c594d149f0	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_15.png	5515	80cad52bb319fa64e7dbc68403f60dae	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_16.png	6648	d8d99642f5af68a2a2b04e366684e837	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_17.png	4429	502bb21c4b6201e80585883030df2258	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_18.png	6951	a253a59b77d615f24c593ebedddf2746	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_19.png	6550	5ca94a3d0e207e7003d1448abed2adbb	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_20.png	7701	b563500b9b52fba1221de5242d44c8df	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_21.png	5114	1d9d671c31bc12c5f7e995c2611bf230	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_22.png	5967	712a75cf0d482393efc1976416cd0cfc	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_23.png	7259	ceb7936727a61926084854e2ee98b413	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_24.png	5976	976f734601f4215789f15bce1314ccb6	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_25.png	6908	ef4d749e0a23b9ae89ae09f3a6f5b98c	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_26.png	7831	48cccc730513d0dea85a151759bd5b26	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_27.png	5857	2edfb66bfa9ac1ad05b6255b147e492b	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_28.png	7949	99658f0ab1688e908151a8c20cdf96a0	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_29.png	7580	5f40548de8409c2f8b55353d31c3f182	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_30.png	8561	fae3d8491dc3426a209befdb857efd96	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/drawable-xxxhdpi/logo_calendar_monochrome_dyn_day_31.png	6214	e90afd17443a5ffa6d6b191940975ba3	untracked binary/backup - excluded
+packages/apps/Etar/app/src/main/res/mipmap-hdpi/ic_launcher.png	1517	bb0e4721fe0d44435dab668b6c8ca687	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-hdpi/ic_launcher_round.png	1517	bb0e4721fe0d44435dab668b6c8ca687	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-mdpi/ic_launcher.png	981	d128b76cbec9cabbe636b9eb4ce6db4f	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-mdpi/ic_launcher_round.png	981	d128b76cbec9cabbe636b9eb4ce6db4f	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xhdpi/ic_launcher.png	2118	053c03bc66d0a404e65aa1a1b5d6f420	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png	2118	053c03bc66d0a404e65aa1a1b5d6f420	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xxhdpi/ic_launcher.png	3380	2cca5ee99e226dd0823833595ad479c7	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png	3380	2cca5ee99e226dd0823833595ad479c7	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png	4736	acdb01592abad3e8477e980642430ca5	tracked binary/key modified - not in patch (see README)
+packages/apps/Etar/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png	4736	acdb01592abad3e8477e980642430ca5	tracked binary/key modified - not in patch (see README)
+packages/apps/Evolver/res/drawable-xxxhdpi/ic_evolver_about.png	9485	77c18d8d7e3f432bd5e688dddc9fcb4d	untracked binary/backup - excluded
+packages/apps/Evolver/res/drawable-xxxhdpi/ic_launcher_evolver_background.png	12616	700594e26de83bf14cb0385f1b9176de	untracked binary/backup - excluded
+packages/apps/Evolver/res/drawable-xxxhdpi/ic_launcher_evolver_foreground.png	7528	ae3197305726937607381f5a2f9a0f82	untracked binary/backup - excluded
+packages/apps/Evolver/res/drawable-xxxhdpi/ic_launcher_evolver_monochrome.png	5495	2148a9f62e8605d7edf537bbc392b093	untracked binary/backup - excluded
+packages/apps/ExactCalculator/res/drawable-xxxhdpi/ic_launcher_background.png	1711	1b2e047f3cebc4a1865899b86ae408ba	untracked binary/backup - excluded
+packages/apps/ExactCalculator/res/drawable-xxxhdpi/ic_launcher_foreground.png	29908	2f2fbadcbc5aeb28405af105d2121c7c	untracked binary/backup - excluded
+packages/apps/ExactCalculator/res/drawable-xxxhdpi/ic_launcher_monochrome.png	16739	ea7a360118c5f374f40fff1b7d574f17	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_background.png	1710	f71d13fe063b381e820c3cba93735192	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_camera_background.png	1831	a8faf25e327ea15c2d627c7057805254	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_camera_foreground.png	14057	19ad3592c8d64f122d48d889266d5d83	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_camera_monochrome.png	6276	24a7abf5bcd3e4a39f228a5a326f18de	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_foreground.png	23820	97f21c9f8d66c2578f94cae92a22a571	untracked binary/backup - excluded
+packages/apps/Gallery2/res/drawable-xxxhdpi/ic_launcher_monochrome.png	13946	587bd599494be6b9e0adee4f5ad453d0	untracked binary/backup - excluded
+packages/apps/GameSpace/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	37670	76d9518c2053f9202476e8439302435a	untracked binary/backup - excluded
+packages/apps/GameSpace/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	11163	b0e90b75816897a1724f25d473137661	untracked binary/backup - excluded
+packages/apps/GameSpace/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	7610	cf11a29c3302f2f9831f6fb21ef87d93	untracked binary/backup - excluded
+packages/apps/Glimpse/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	1710	f71d13fe063b381e820c3cba93735192	untracked binary/backup - excluded
+packages/apps/Glimpse/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	23820	97f21c9f8d66c2578f94cae92a22a571	untracked binary/backup - excluded
+packages/apps/Glimpse/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	13946	587bd599494be6b9e0adee4f5ad453d0	untracked binary/backup - excluded
+packages/apps/Jelly/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	1710	f71d13fe063b381e820c3cba93735192	untracked binary/backup - excluded
+packages/apps/Jelly/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	25078	d6f627424cdffeb92e5ed945af005479	untracked binary/backup - excluded
+packages/apps/Jelly/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	8774	208d9ec23c07d57c8b8b9c31ede80922	untracked binary/backup - excluded
+packages/apps/Launcher3/res/drawable-xxxhdpi/ic_launcher_foreground.png	28218	3719551c11749760f414c402f475b49d	untracked binary/backup - excluded
+packages/apps/Launcher3/res/drawable-xxxhdpi/ic_launcher_monochrome.png	3410	d9f68ceff4b5d1eaa500b707878cd9fe	untracked binary/backup - excluded
+packages/apps/Messaging/res/drawable-xxxhdpi/ic_launcher_background.png	9873	4fd2439cab59399f83e7277b4de6a669	untracked binary/backup - excluded
+packages/apps/Messaging/res/drawable-xxxhdpi/ic_launcher_foreground.png	7009	3a388264e2d1025ba5989dbf82586238	untracked binary/backup - excluded
+packages/apps/Messaging/res/drawable-xxxhdpi/ic_launcher_monochrome.png	7324	5ed8d077db61762cd9d214a51ed8a4af	untracked binary/backup - excluded
+packages/apps/Recorder/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	1708	6c90b7f4e11833a38bf7e597dc206d95	untracked binary/backup - excluded
+packages/apps/Recorder/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	9183	7fe89b99374441d3b662bf7e0bb51940	untracked binary/backup - excluded
+packages/apps/Recorder/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	7064	80875b91c7c20ecdf45be6fb6c41d14e	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/ic_hiruos_entry.png	9485	77c18d8d7e3f432bd5e688dddc9fcb4d	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/ic_launcher_settings.png	18053	674665158bd5efe64e9f9e10c123d41b	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/ic_launcher_settings_background.png	1847	5ac8788d99b1f27f0a42f4b7a1f5e2e5	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/ic_launcher_settings_foreground.png	20240	bbf03ceb98a231072d4b9fb14b203cef	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/ic_launcher_settings_monochrome.png	10124	1a33aefba93c5122de97d9b8e672f5c7	untracked binary/backup - excluded
+packages/apps/Settings/res/drawable-xxxhdpi/themed_icon_settings.png	5495	2148a9f62e8605d7edf537bbc392b093	untracked binary/backup - excluded
+packages/apps/ThemeStore/res/drawable-xxxhdpi/ic_launcher_background.png	11034	3288e44231ad2f517ffff07b82ec97df	untracked binary/backup - excluded
+packages/apps/ThemeStore/res/drawable-xxxhdpi/ic_launcher_foreground.png	7867	bf3fa3a40cc1f7e605799f59e88424df	untracked binary/backup - excluded
+packages/apps/ThemeStore/res/drawable-xxxhdpi/ic_launcher_monochrome.png	8231	73a8dd35a781737d21500d0f824248ad	untracked binary/backup - excluded
+packages/apps/Updater/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png	31585	bc00d37bd3ab77ddeb0f84e91bc0336d	untracked binary/backup - excluded
+packages/apps/Updater/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	11074	f03b43a1464322eb1a56e99db1b31d29	untracked binary/backup - excluded
+packages/apps/Updater/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png	9044	120ea47f11ea0bdbbf3852c94be986a0	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/Books/Books.apk	15656244	c28147901ea13c253e41e103c1c49f71	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/Drive/Drive.apk	69046398	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/GoogleDocs.apk	33539323	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/lib/arm64/libcello_native.so	8524640	0d7cdff2759fbe73ff7118ce85936654	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/lib/arm64/libkix_ndk1.so	12767968	68fd7139e11098ce54e312360a7e96e5	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/lib/arm64/libnative_crash_handler_jni.so	11056	8f728903fe08b93bc941537cd7eee57a	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/lib/arm64/libwoff2_jni.so	558744	8a927d193d922ca10efb5309ee66dc22	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleDocs/split_config.en.apk	704921	2677c99834ef06a594888b260d4d92e9	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/GoogleSheets.apk	32792499	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/lib/arm64/libcello_native.so	8524640	3f2b793958b0ad9df30a64f53a86636b	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/lib/arm64/libnative_crash_handler_jni.so	11056	8f728903fe08b93bc941537cd7eee57a	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/lib/arm64/libritz_ndk1.so	12551432	22c7b843fabf1b33a088704f9714ebc3	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/lib/arm64/libwoff2_jni.so	558744	8865da573ad47c1338d5fabe11fc80ce	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSheets/split_config.en.apk	750148	1773ce7f9d646d9fb91f866894ee716e	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/GoogleSlides.apk	48044581	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/lib/arm64/libcello_native.so	8524640	5bd7cfe3c34caac16324753662f9a5ea	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/lib/arm64/libnative_crash_handler_jni.so	11056	8f728903fe08b93bc941537cd7eee57a	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/lib/arm64/libpunch_ndk1.so	13353864	798fb423074e7981ab419a66f7d2339e	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/lib/arm64/libvideochat_jni.so	12098720	aa637bdffc031b8254ef7c02fa2411da	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/lib/arm64/libwoff2_jni.so	558744	2c9ace5be49f3031a49472aa741c915e	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/GoogleSlides/split_config.en.apk	475545	8148c0a64d20046918d4e269bc72cee4	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/MeetPrebuilt_20240414/MeetPrebuilt_20240414.apk	58228567	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/PlayGames/PlayGames.apk	20657756	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/PrebuiltGmail/PrebuiltGmail.apk	147801083	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/YouTube/YouTube.apk	130154591	-	untracked binary/backup - excluded
+vendor/gms/product/packages/apps/YouTubeMusicPrebuilt/YouTubeMusicPrebuilt.apk	73201166	-	untracked binary/backup - excluded
+vendor/gms/product/packages/privileged_apps/PrebuiltKeep/PrebuiltKeep.apk	19193994	268ddb8259cdb8003a2bc303070b746b	untracked binary/backup - excluded
+vendor/gms/product/packages/privileged_apps/PrebuiltKeep/lib/arm64/libsketchology_native.so	2714504	722ac1e60f58f13fc44c556e4998337b	untracked binary/backup - excluded
+vendor/lineage/bootanimation/prebuilts/bootanimation.zip	5120140	ddade840b7e5d93576be6b01293052a4	tracked binary/key modified - not in patch (see README)
+vendor/lineage/bootanimation/prebuilts/bootanimation_prism.zip	3143118	1133515dfd76b907310b31b936183138	untracked binary/backup - excluded
+vendor/lineage/bootanimation/prebuilts/bootanimation_prism_dynamic.zip	10056308	cec794532d07a96125d0a08f66446b2e	untracked binary/backup - excluded
+vendor/lineage/overlay/common/frameworks/base/core/res/res/drawable-nodpi/default_wallpaper.png	149180	e5e382fd658a23fba4f65ef5a0560ade	tracked binary/key modified - not in patch (see README)

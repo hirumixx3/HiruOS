@@ -1,0 +1,299 @@
+# HiruOS patch: vendor/gms
+# base HEAD: ed53cf56c12783c31cf3f435458e6541389a26bb
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/gms_full.mk b/gms_full.mk
+index 1c2b7a1..dadc53c 100644
+--- a/gms_full.mk
++++ b/gms_full.mk
+@@ -192,3 +192,24 @@ PRODUCT_PACKAGES += \
+ $(call inherit-product, vendor/gms/product/blobs/product_blobs.mk)
+ $(call inherit-product, vendor/gms/system/blobs/system_blobs.mk)
+ $(call inherit-product, vendor/gms/system_ext/blobs/system-ext_blobs.mk)
++
++# HiruOS 1.3: todos os apps Google
++PRODUCT_PACKAGES += \
++    Maps \
++    Books \
++    Drive \
++    PrebuiltGmail \
++    GoogleDocs \
++    PrebuiltKeep \
++    GoogleSheets \
++    GoogleSlides \
++    MeetPrebuilt_20240414 \
++    PlayGames \
++    YouTube \
++    YouTubeMusicPrebuilt
++
++PRODUCT_COPY_FILES += \
++    vendor/gms/product/packages/apps/GoogleDocs/split_config.en.apk:$(TARGET_COPY_OUT_PRODUCT)/app/GoogleDocs/split_config.en.apk \
++    vendor/gms/product/packages/apps/GoogleSheets/split_config.en.apk:$(TARGET_COPY_OUT_PRODUCT)/app/GoogleSheets/split_config.en.apk \
++    vendor/gms/product/packages/apps/GoogleSlides/split_config.en.apk:$(TARGET_COPY_OUT_PRODUCT)/app/GoogleSlides/split_config.en.apk \
++    vendor/gms/product/packages/privileged_apps/PrebuiltKeep/com.google.android.keep.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/com.google.android.keep.xml
+diff --git a/product/packages/apps/CalculatorGooglePrebuilt_85011599/Android.mk b/product/packages/apps/CalculatorGooglePrebuilt_85011599/Android.mk
+index 794c77b..f56e0f9 100644
+--- a/product/packages/apps/CalculatorGooglePrebuilt_85011599/Android.mk
++++ b/product/packages/apps/CalculatorGooglePrebuilt_85011599/Android.mk
+@@ -25,7 +25,6 @@ LOCAL_SRC_FILES := CalculatorGooglePrebuilt_85011599.apk
+ LOCAL_CERTIFICATE := PRESIGNED
+ LOCAL_PRODUCT_MODULE := true
+ LOCAL_MODULE_CLASS := APPS
+-LOCAL_OVERRIDES_PACKAGES := ExactCalculator
+ LOCAL_OPTIONAL_USES_LIBRARIES := androidx.window.extensions androidx.window.sidecar
+ LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
+ include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/CalendarGooglePrebuilt/Android.mk b/product/packages/apps/CalendarGooglePrebuilt/Android.mk
+index 2bdea0d..16f58dd 100644
+--- a/product/packages/apps/CalendarGooglePrebuilt/Android.mk
++++ b/product/packages/apps/CalendarGooglePrebuilt/Android.mk
+@@ -24,7 +24,6 @@ LOCAL_MODULE_TAGS := optional
+ LOCAL_SRC_FILES := CalendarGooglePrebuilt.apk
+ LOCAL_CERTIFICATE := PRESIGNED
+ LOCAL_PRODUCT_MODULE := true
+-LOCAL_OVERRIDES_PACKAGES := Calendar2 Calendar Etar
+ LOCAL_MODULE_CLASS := APPS
+ LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
+ LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
+diff --git a/product/packages/privileged_apps/PrebuiltDeskClockGoogle_76060331/Android.mk b/product/packages/privileged_apps/PrebuiltDeskClockGoogle_76060331/Android.mk
+index 34b75e3..0ce0616 100644
+--- a/product/packages/privileged_apps/PrebuiltDeskClockGoogle_76060331/Android.mk
++++ b/product/packages/privileged_apps/PrebuiltDeskClockGoogle_76060331/Android.mk
+@@ -24,7 +24,6 @@ LOCAL_MODULE_TAGS := optional
+ LOCAL_SRC_FILES := PrebuiltDeskClockGoogle_76060331.apk
+ LOCAL_CERTIFICATE := PRESIGNED
+ LOCAL_PRODUCT_MODULE := true
+-LOCAL_OVERRIDES_PACKAGES := DeskClock
+ LOCAL_MODULE_CLASS := APPS
+ LOCAL_PRIVILEGED_MODULE := true
+ LOCAL_OPTIONAL_USES_LIBRARIES := wear-sdk org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
+diff --git a/product/packages/apps/Books/Android.mk b/product/packages/apps/Books/Android.mk
+new file mode 100644
+index 0000000..bff0cc8
+--- /dev/null
++++ b/product/packages/apps/Books/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := Books
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := Books.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/Drive/Android.mk b/product/packages/apps/Drive/Android.mk
+new file mode 100644
+index 0000000..ff8c558
+--- /dev/null
++++ b/product/packages/apps/Drive/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := Drive
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := Drive.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/GoogleDocs/Android.mk b/product/packages/apps/GoogleDocs/Android.mk
+new file mode 100644
+index 0000000..b931dbf
+--- /dev/null
++++ b/product/packages/apps/GoogleDocs/Android.mk
+@@ -0,0 +1,13 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := GoogleDocs
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := GoogleDocs.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_PREBUILT_JNI_LIBS := lib/arm64/libnative_crash_handler_jni.so lib/arm64/libkix_ndk1.so lib/arm64/libwoff2_jni.so lib/arm64/libcello_native.so
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
++
+diff --git a/product/packages/apps/GoogleSheets/Android.mk b/product/packages/apps/GoogleSheets/Android.mk
+new file mode 100644
+index 0000000..ed724ba
+--- /dev/null
++++ b/product/packages/apps/GoogleSheets/Android.mk
+@@ -0,0 +1,13 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := GoogleSheets
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := GoogleSheets.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_PREBUILT_JNI_LIBS := lib/arm64/libnative_crash_handler_jni.so lib/arm64/libwoff2_jni.so lib/arm64/libritz_ndk1.so lib/arm64/libcello_native.so
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
++
+diff --git a/product/packages/apps/GoogleSlides/Android.mk b/product/packages/apps/GoogleSlides/Android.mk
+new file mode 100644
+index 0000000..f6a11b8
+--- /dev/null
++++ b/product/packages/apps/GoogleSlides/Android.mk
+@@ -0,0 +1,13 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := GoogleSlides
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := GoogleSlides.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_PREBUILT_JNI_LIBS := lib/arm64/libpunch_ndk1.so lib/arm64/libnative_crash_handler_jni.so lib/arm64/libwoff2_jni.so lib/arm64/libvideochat_jni.so lib/arm64/libcello_native.so
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
++
+diff --git a/product/packages/apps/MeetPrebuilt_20240414/Android.mk b/product/packages/apps/MeetPrebuilt_20240414/Android.mk
+new file mode 100644
+index 0000000..ecfbbd8
+--- /dev/null
++++ b/product/packages/apps/MeetPrebuilt_20240414/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := MeetPrebuilt_20240414
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := MeetPrebuilt_20240414.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/PlayGames/Android.mk b/product/packages/apps/PlayGames/Android.mk
+new file mode 100644
+index 0000000..450bb65
+--- /dev/null
++++ b/product/packages/apps/PlayGames/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := PlayGames
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := PlayGames.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/PrebuiltGmail/Android.mk b/product/packages/apps/PrebuiltGmail/Android.mk
+new file mode 100644
+index 0000000..0701809
+--- /dev/null
++++ b/product/packages/apps/PrebuiltGmail/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := PrebuiltGmail
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := PrebuiltGmail.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/YouTube/Android.mk b/product/packages/apps/YouTube/Android.mk
+new file mode 100644
+index 0000000..cada917
+--- /dev/null
++++ b/product/packages/apps/YouTube/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := YouTube
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := YouTube.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/apps/YouTubeMusicPrebuilt/Android.mk b/product/packages/apps/YouTubeMusicPrebuilt/Android.mk
+new file mode 100644
+index 0000000..850ca53
+--- /dev/null
++++ b/product/packages/apps/YouTubeMusicPrebuilt/Android.mk
+@@ -0,0 +1,11 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := YouTubeMusicPrebuilt
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := YouTubeMusicPrebuilt.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
+diff --git a/product/packages/privileged_apps/PrebuiltKeep/Android.mk b/product/packages/privileged_apps/PrebuiltKeep/Android.mk
+new file mode 100644
+index 0000000..aa25e7f
+--- /dev/null
++++ b/product/packages/privileged_apps/PrebuiltKeep/Android.mk
+@@ -0,0 +1,14 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE := PrebuiltKeep
++LOCAL_MODULE_TAGS := optional
++LOCAL_SRC_FILES := PrebuiltKeep.apk
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_PRIVILEGED_MODULE := true
++LOCAL_PREBUILT_JNI_LIBS := lib/arm64/libsketchology_native.so
++LOCAL_MODULE_CLASS := APPS
++LOCAL_OPTIONAL_USES_LIBRARIES := org.apache.http.legacy androidx.window.extensions androidx.window.sidecar
++LOCAL_MODULE_SUFFIX := $(COMMON_ANDROID_PACKAGE_SUFFIX)
++include $(BUILD_PREBUILT)
++
+diff --git a/product/packages/privileged_apps/PrebuiltKeep/com.google.android.keep.xml b/product/packages/privileged_apps/PrebuiltKeep/com.google.android.keep.xml
+new file mode 100644
+index 0000000..582664f
+--- /dev/null
++++ b/product/packages/privileged_apps/PrebuiltKeep/com.google.android.keep.xml
+@@ -0,0 +1,27 @@
++<permissions>
++	<privapp-permissions package="com.google.android.keep">
++		<permission name="android.permission.SUBSCRIBED_FEEDS_WRITE"/>
++		<permission name="com.google.android.voicesearch.AUDIO_FILE_ACCESS"/>
++		<permission name="android.permission.ACCESS_NETWORK_STATE"/>
++		<permission name="android.permission.READ_SYNC_STATS"/>
++		<permission name="android.permission.RECORD_AUDIO"/>
++		<permission name="com.google.android.providers.gsf.permission.READ_GSERVICES"/>
++		<permission name="android.permission.GET_ACCOUNTS"/>
++		<permission name="android.permission.READ_CONTACTS"/>
++		<permission name="android.permission.INTERNET"/>
++		<permission name="android.permission.WRITE_SYNC_SETTINGS"/>
++		<permission name="android.permission.ACCESS_COARSE_LOCATION"/>
++		<permission name="android.permission.ACCESS_FINE_LOCATION"/>
++		<permission name="android.permission.RECEIVE_BOOT_COMPLETED"/>
++		<permission name="android.permission.VIBRATE"/>
++		<permission name="android.permission.WRITE_EXTERNAL_STORAGE"/>
++		<permission name="android.permission.GET_PACKAGE_SIZE"/>
++		<permission name="android.permission.WAKE_LOCK"/>
++		<permission name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
++		<permission name="android.permission.POST_NOTIFICATIONS"/>
++		<permission name="android.permission.READ_SYNC_SETTINGS"/>
++		<permission name="android.permission.USE_CREDENTIALS"/>
++		<permission name="com.google.android.c2dm.permission.RECEIVE"/>
++		<permission name="android.permission.SUBSCRIBED_FEEDS_READ"/>
++	</privapp-permissions>
++</permissions>
+\ No newline at end of file

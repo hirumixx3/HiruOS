@@ -1,0 +1,16 @@
+# HiruOS patch: hardware/libhardware
+# base HEAD: d7f13275b6a210f56110b46609a2e83b2feccd99
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/modules/fingerprint/Android.bp b/modules/fingerprint/Android.bp
+index 5c95374b..705b1a84 100644
+--- a/modules/fingerprint/Android.bp
++++ b/modules/fingerprint/Android.bp
+@@ -23,6 +23,7 @@ package {
+ 
+ cc_library_shared {
+     name: "fingerprint.default",
++    stem: "fingerprint.default.stub",
+     relative_install_path: "hw",
+     proprietary: true,
+     srcs: ["fingerprint.c"],

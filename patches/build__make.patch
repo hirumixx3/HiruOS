@@ -1,0 +1,7 @@
+# HiruOS patch: build/make
+# base HEAD: 75f33f854b8f750c46b5fd666457cea5c3636a65
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+# NOTE: the only changes in build/make are signing keys/certs in target/product/security/
+# (platform/testkey/media/etc .pk8 + .x509.pem). Private keys are NEVER uploaded.
+# Generate/place your own keys there before building; see README.md.

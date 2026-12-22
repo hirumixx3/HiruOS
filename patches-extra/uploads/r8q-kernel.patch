@@ -1,0 +1,4953 @@
+From b301e1e47389c3424c710dc712b748d9e50f19f4 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:39:11 +0000
+Subject: [PATCH] r8q: FOD GW9558 + HBM + qseecom + UFS WB fix (Hirumisu)
+
+---
+ .../boot/dts/qcom/sm8250-samsung-r8q.dts      |   54 +
+ drivers/Kconfig                               |    2 +
+ drivers/Makefile                              |    1 +
+ drivers/fingerprint/Kconfig                   |   46 +
+ drivers/fingerprint/Makefile                  |   14 +
+ drivers/fingerprint/fingerprint.h             |   54 +
+ drivers/fingerprint/fingerprint_common.c      |   69 ++
+ drivers/fingerprint/fingerprint_common.h      |   60 +
+ drivers/fingerprint/fingerprint_common_qcom.c |   81 ++
+ drivers/fingerprint/fingerprint_sysfs.c       |  116 ++
+ drivers/fingerprint/fingerprint_sysfs.h       |   40 +
+ drivers/fingerprint/gw9558x_common.c          |  871 ++++++++++++++
+ drivers/fingerprint/gw9558x_common.h          |  163 +++
+ drivers/fingerprint/gw9558x_spidev.c          |  288 +++++
+ drivers/firmware/qcom/Kconfig                 |   12 +
+ drivers/firmware/qcom/Makefile                |    1 +
+ drivers/firmware/qcom/qcom_qseecom_vendor.c   |  899 +++++++++++++++
+ drivers/firmware/qcom/qcom_scm.c              |   35 +
+ drivers/gpu/drm/panel/Kconfig                 |    1 +
+ drivers/gpu/drm/panel/panel-samsung-r8q.c     |  427 +++++++
+ drivers/gpu/drm/panel/s6e3fc3_hbm_tables.h    | 1004 +++++++++++++++++
+ include/linux/firmware/qcom/qcom_scm.h        |    2 +
+ include/uapi/linux/qseecom.h                  |  413 +++++++
+ include/ufs/ufshcd.h                          |    4 +
+ 24 files changed, 4657 insertions(+)
+ create mode 100644 drivers/fingerprint/Kconfig
+ create mode 100644 drivers/fingerprint/Makefile
+ create mode 100644 drivers/fingerprint/fingerprint.h
+ create mode 100644 drivers/fingerprint/fingerprint_common.c
+ create mode 100644 drivers/fingerprint/fingerprint_common.h
+ create mode 100644 drivers/fingerprint/fingerprint_common_qcom.c
+ create mode 100644 drivers/fingerprint/fingerprint_sysfs.c
+ create mode 100644 drivers/fingerprint/fingerprint_sysfs.h
+ create mode 100644 drivers/fingerprint/gw9558x_common.c
+ create mode 100644 drivers/fingerprint/gw9558x_common.h
+ create mode 100644 drivers/fingerprint/gw9558x_spidev.c
+ create mode 100644 drivers/firmware/qcom/qcom_qseecom_vendor.c
+ create mode 100644 drivers/gpu/drm/panel/s6e3fc3_hbm_tables.h
+ create mode 100644 include/uapi/linux/qseecom.h
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index ed06498d5..e49061df4 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -1156,6 +1156,9 @@ panel: panel@0 {
+ 		compatible = "samsung,s6e3fc3-ams646yd01";
+ 		reg = <0>;
+ 
++		/* Optical fingerprint (Goodix GW9558) HBM, port by Hirumisu */
++		samsung,support-optical-fingerprint;
++
+ 		vdd3-supply = <&panel_vdd3>;
+ 		reset-gpios = <&tlmm 82 GPIO_ACTIVE_LOW>;
+ 
+@@ -1655,3 +1658,54 @@ map2 {
+ 		};
+ 	};
+ };
++
++/*
++ * Optical fingerprint: Goodix GW9558 on SPI7 (normal-SPI variant,
++ * port by Hirumisu). pwr gpio67, reset gpio131.
++ */
++&spi7 {
++	pinctrl-names = "default", "sleep";
++	pinctrl-0 = <&qup_spi7_data_clk>, <&qup_spi7_cs>;
++	pinctrl-1 = <&fps_spi_sleep>;
++
++	status = "okay";
++
++	goodix_fp@0 {
++		compatible = "goodix,gw9558x";
++		reg = <0>;
++		spi-max-frequency = <25000000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&fps_rst>, <&fps_ldo>;
++
++		pwr-gpios = <&tlmm 67 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&tlmm 131 GPIO_ACTIVE_HIGH>;
++
++		goodix,chip_id = "GW9558";
++		goodix,position = "11.41,0.00,9.10,9.10,14.80,14.80,12.00,12.00,5.00";
++		goodix,modelinfo = "G781";
++		goodix,rb = "525,215,-1,FFFFFF";
++	};
++};
++
++&tlmm {
++	fps_rst: fps-rst-state {
++		pins = "gpio131";
++		function = "gpio";
++		bias-pull-down;
++	};
++
++	fps_ldo: fps-ldo-state {
++		pins = "gpio67";
++		function = "gpio";
++		bias-pull-down;
++	};
++
++	fps_spi_sleep: fps-spi-sleep-state {
++		pins = "gpio20", "gpio21", "gpio22", "gpio23";
++		function = "gpio";
++		drive-strength = <6>;
++		bias-pull-down;
++		input-enable;
++	};
++};
+diff --git a/drivers/Kconfig b/drivers/Kconfig
+index ef23b3d79..3e4d1a8aa 100644
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -27,6 +27,8 @@ source "drivers/connector/Kconfig"
+ 
+ source "drivers/firmware/Kconfig"
+ 
++source "drivers/fingerprint/Kconfig"
++
+ source "drivers/fwctl/Kconfig"
+ 
+ source "drivers/gnss/Kconfig"
+diff --git a/drivers/Makefile b/drivers/Makefile
+index f081f5128..df85f1edf 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -134,6 +134,7 @@ obj-y				+= ufs/
+ obj-$(CONFIG_MEMSTICK)		+= memstick/
+ obj-$(CONFIG_INFINIBAND)	+= infiniband/
+ obj-y				+= firmware/
++obj-$(CONFIG_SENSORS_FINGERPRINT) += fingerprint/
+ obj-$(CONFIG_FWCTL)		+= fwctl/
+ obj-$(CONFIG_CRYPTO)		+= crypto/
+ obj-$(CONFIG_SUPERH)		+= sh/
+diff --git a/drivers/fingerprint/Kconfig b/drivers/fingerprint/Kconfig
+new file mode 100644
+index 000000000..98c2ffb13
+--- /dev/null
++++ b/drivers/fingerprint/Kconfig
+@@ -0,0 +1,46 @@
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Fingerprint sensor drivers — ported from Samsung sm8250 4.19.325
++# (azrim/android_kernel_samsung_sm8250, drivers/fingerprint/) to 7.4.
++#
++# Only the NORMAL-SPI variant is ported. The Samsung "secure" variant
++# (CONFIG_FINGERPRINT_SECURE / ENABLE_SENSORS_FPRINT_SECURE) builds the
++# driver as a platform device that never touches SPI: all sensor traffic
++# goes through the TrustZone trustlet via QSEECOM, which does not exist
++# in mainline (RFC 11/2026, unmerged). Porting the secure variant here
++# would produce a driver that can do nothing but power/reset, and it
++# could not answer whether the bus is reachable from the normal world.
++# The normal-SPI variant below is the instrument that answers that
++# question on-device: its probe runs gw9558_type_check(), which reads
++# the sensor MCU ID (0x1303/0x1306/0x1231) over SPI7.
++#
++menuconfig SENSORS_FINGERPRINT
++	tristate "Fingerprint sensor devices"
++	help
++	  Say Y here, and a list of fingerprint sensor drivers will be
++	  displayed.
++
++config SENSORS_FINGERPRINT_QCOM
++	tristate "Qualcomm AP support"
++	depends on SENSORS_FINGERPRINT
++	help
++	  Qualcomm AP support for the Samsung fingerprint framework
++	  (SPI clock stubs and CPU speedup; both are no-ops on mainline
++	  because CONFIG_CPU_FREQ_LIMIT does not exist here).
++
++config SENSORS_FINGERPRINT_NORMALSPI
++	tristate "Goodix SPI normal mode"
++	depends on SENSORS_FINGERPRINT
++	help
++	  If you say yes here you get to use SPI normal mode on the
++	  Goodix sensor: probe sends the wake + SPI-mode sequences
++	  before reading the MCU ID.
++
++config SENSORS_GW9558X
++	tristate "Goodix GW9558X fingerprint sensor"
++	depends on SENSORS_FINGERPRINT
++	depends on SPI
++	help
++	  If you say yes here you get support for Goodix's fingerprint
++	  sensor GW9558X (optical under-display sensor of the Galaxy
++	  S20 FE / r8q, SPI7, power gpio67, reset gpio131).
+diff --git a/drivers/fingerprint/Makefile b/drivers/fingerprint/Makefile
+new file mode 100644
+index 000000000..167be87c6
+--- /dev/null
++++ b/drivers/fingerprint/Makefile
+@@ -0,0 +1,14 @@
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Makefile for the Fingerprint sensor driver.
++# Ported from Samsung sm8250 4.19.325 (drivers/fingerprint/Makefile).
++#
++# Each configuration option enables a list of files.
++
++ccflags-y := -Wformat
++
++obj-$(CONFIG_SENSORS_FINGERPRINT)	+= fingerprint.o fingerprint_sysfs.o
++
++fingerprint-$(CONFIG_SENSORS_FINGERPRINT)		+= fingerprint_common.o
++fingerprint-$(CONFIG_SENSORS_FINGERPRINT_QCOM)	+= fingerprint_common_qcom.o
++fingerprint-$(CONFIG_SENSORS_GW9558X)		+= gw9558x_common.o gw9558x_spidev.o
+diff --git a/drivers/fingerprint/fingerprint.h b/drivers/fingerprint/fingerprint.h
+new file mode 100644
+index 000000000..ccee4d9b2
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint.h
+@@ -0,0 +1,54 @@
++/*
++ *  Copyright (C) 2017, Samsung Electronics Co. Ltd. All Rights Reserved.
++ *
++ *  This program is free software; you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation; either version 2 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ */
++
++/*
++ * Ported from Samsung sm8250 4.19.325 (drivers/fingerprint/fingerprint.h)
++ * to mainline 7.4.
++ *
++ * The Samsung "secure" mode (ENABLE_SENSORS_FPRINT_SECURE, set when
++ * CONFIG_FINGERPRINT_SECURE is enabled without CONFIG_SEC_FACTORY) is
++ * intentionally NOT ported: in that mode the driver becomes a platform
++ * device that never touches SPI — sensor traffic is done by the
++ * TrustZone trustlet through QSEECOM, which mainline does not have.
++ * This port is the normal-SPI variant only.
++ */
++
++#ifndef FINGERPRINT_H_
++#define FINGERPRINT_H_
++
++#undef DEBUG /* If you need pr_debug logs, changes this difinition */
++#undef pr_fmt
++#define pr_fmt(fmt) "fps_%s: " fmt, __func__
++
++#include "fingerprint_sysfs.h"
++
++/* For Sensor Type Check */
++enum {
++	SENSOR_OOO = -2,
++	SENSOR_UNKNOWN,
++	SENSOR_FAILED,
++	SENSOR_OK,
++};
++
++#define SENSOR_STATUS_SIZE 4
++static char sensor_status[SENSOR_STATUS_SIZE][10] = {"ooo", "unknown", "failed", "okay"};
++
++/* For Finger Detect Mode */
++enum {
++	DETECT_NORMAL = 0,
++	DETECT_ADM,			/* Always on Detect Mode */
++};
++
++#endif
+diff --git a/drivers/fingerprint/fingerprint_common.c b/drivers/fingerprint/fingerprint_common.c
+new file mode 100644
+index 000000000..f51c47950
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint_common.c
+@@ -0,0 +1,69 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/fingerprint_common.c) to mainline 7.4.
++ *
++ * 7.4 changes:
++ * - del_timer_sync() was renamed timer_delete_sync() in mainline.
++ * - The pre-4.14 / pre-5.10 version branches are dropped; the
++ *   timer_setup() and struct spi_delay forms are the 7.4 forms.
++ * - timer_func() is static (it is only used in this file).
++ */
++#include "fingerprint_common.h"
++
++void set_sensor_type(const int type_value, int *result)
++{
++	if (type_value >= SENSOR_OOO) {
++		if (type_value == SENSOR_OOO && *result == SENSOR_FAILED) {
++			pr_info("maintain type check from out of order :%s\n",
++				sensor_status[*result + 2]);
++		} else {
++			*result = type_value;
++			pr_info("FP_SET_SENSOR_TYPE :%s\n", *result > 0 ?
++					sensor_status[3] : sensor_status[*result + 2]);
++		}
++	} else {
++		pr_err("FP_SET_SENSOR_TYPE invalid value %d\n", type_value);
++		*result = SENSOR_UNKNOWN;
++	}
++}
++
++void enable_fp_debug_timer(struct debug_logger *logger)
++{
++	mod_timer(&logger->dbg_timer, round_jiffies_up(jiffies + DEBUG_TIMER_SEC));
++}
++
++void disable_fp_debug_timer(struct debug_logger *logger)
++{
++	timer_delete_sync(&logger->dbg_timer);
++	cancel_work_sync(&logger->work_debug);
++}
++
++static void timer_func(struct timer_list *t)
++{
++	queue_work(g_logger->wq_dbg, &g_logger->work_debug);
++	enable_fp_debug_timer(g_logger);
++}
++
++int set_fp_debug_timer(struct debug_logger *logger,
++					void (*func)(struct work_struct *work))
++{
++	int rc = 0;
++
++	timer_setup(&logger->dbg_timer, timer_func, 0);
++	logger->wq_dbg = create_singlethread_workqueue("fingerprint_debug_wq");
++	if (!logger->wq_dbg) {
++		rc = -ENOMEM;
++		pr_err("could not create workqueue\n");
++		return rc;
++	}
++	INIT_WORK(&logger->work_debug, func);
++
++	return rc;
++}
++
++void set_delay_in_spi_transfer(struct spi_transfer *xfer, unsigned int usec)
++{
++	xfer->delay.unit = SPI_DELAY_UNIT_USECS;
++	xfer->delay.value = usec;
++}
+diff --git a/drivers/fingerprint/fingerprint_common.h b/drivers/fingerprint/fingerprint_common.h
+new file mode 100644
+index 000000000..91a36854a
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint_common.h
+@@ -0,0 +1,60 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/fingerprint_common.h) to mainline 7.4.
++ *
++ * 7.4 changes:
++ * - The ENABLE_SENSORS_FPRINT_SECURE-only members of struct
++ *   spi_clk_setting (fp_spi_pclk / fp_spi_sclk) are dropped: the
++ *   secure/TZ variant is not ported (see fingerprint.h).
++ */
++#ifndef _FINGERPRINT_COMMON_H_
++#define _FINGERPRINT_COMMON_H_
++
++#include "fingerprint.h"
++#include <linux/pm_qos.h>
++#include <linux/delay.h>
++#include <linux/pm_wakeup.h>
++#include <linux/clk.h>
++#include <linux/spi/spi.h>
++#include <linux/workqueue.h>
++#include <linux/timer.h>
++#include <linux/version.h>
++
++#define DEBUG_TIMER_SEC (10 * HZ)
++
++struct boosting_config {
++	unsigned int min_cpufreq_limit;
++	struct pm_qos_request pm_qos;
++};
++
++struct spi_clk_setting {
++	bool enabled_clk;
++	u32 spi_speed;
++	struct wakeup_source *spi_wake_lock;
++};
++
++struct debug_logger {
++	struct work_struct work_debug;
++	struct workqueue_struct *wq_dbg;
++	struct timer_list dbg_timer;
++	struct device *dev;
++};
++
++extern struct debug_logger *g_logger;
++
++void spi_get_ctrldata(struct spi_device *spi);
++void set_sensor_type(const int type_value, int *sensortype);
++int spi_clk_register(struct spi_clk_setting *clk_setting, struct device *dev);
++int spi_clk_unregister(struct spi_clk_setting *clk_setting);
++int spi_clk_enable(struct spi_clk_setting *clk_setting);
++int spi_clk_disable(struct spi_clk_setting *clk_setting);
++int cpu_speedup_enable(struct boosting_config *boosting);
++int cpu_speedup_disable(struct boosting_config *boosting);
++void enable_fp_debug_timer(struct debug_logger *logger);
++void disable_fp_debug_timer(struct debug_logger *logger);
++int set_fp_debug_timer(struct debug_logger *logger,
++			void (*func)(struct work_struct *work));
++void set_delay_in_spi_transfer(struct spi_transfer *xfer, unsigned int usec);
++
++#endif /* _FINGERPRINT_COMMON_H_ */
+diff --git a/drivers/fingerprint/fingerprint_common_qcom.c b/drivers/fingerprint/fingerprint_common_qcom.c
+new file mode 100644
+index 000000000..7dbd074d5
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint_common_qcom.c
+@@ -0,0 +1,81 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/fingerprint_common_qcom.c) to mainline 7.4.
++ *
++ * 7.4 changes:
++ * - The ENABLE_SENSORS_FPRINT_SECURE branches of spi_clk_enable/disable
++ *   (wakeup-source hold while the TZ owns the bus) are dropped with the
++ *   secure variant itself: in the normal-SPI port the SPI clocks are
++ *   owned by the spi-geni controller driver, so these are plain no-ops.
++ * - cpu_speedup_enable/disable keep their CONFIG_CPU_FREQ_LIMIT guard;
++ *   mainline has no such config, so they compile to the pr_debug-only
++ *   branch. The Goodix HAL does not depend on them.
++ */
++#include "fingerprint_common.h"
++#include <linux/version.h>
++
++#define FINGER_ID 2
++#define LIMIT_RELEASE -1
++
++
++void spi_get_ctrldata(struct spi_device *spi)
++{
++
++}
++
++int spi_clk_register(struct spi_clk_setting *clk_setting, struct device *dev)
++{
++	return 0;
++}
++
++int spi_clk_unregister(struct spi_clk_setting *clk_setting)
++{
++	return 0;
++}
++
++int spi_clk_enable(struct spi_clk_setting *clk_setting)
++{
++	return 0;
++}
++
++int spi_clk_disable(struct spi_clk_setting *clk_setting)
++{
++	return 0;
++}
++
++int cpu_speedup_enable(struct boosting_config *boosting)
++{
++	int retval = 0;
++#if defined(CONFIG_CPU_FREQ_LIMIT) || defined(CONFIG_CPU_FREQ_LIMIT_USERSPACE)
++	if (boosting->min_cpufreq_limit) {
++		pr_debug("%s\n", __func__);
++		pm_qos_add_request(&boosting->pm_qos, PM_QOS_CPU_DMA_LATENCY, 0);
++		retval = set_freq_limit(FINGER_ID, boosting->min_cpufreq_limit);
++		if (retval)
++			pr_err("booster start failed. (%d)\n", retval);
++	}
++#else
++	pr_debug("FP_CPU_SPEEDUP does not supported\n");
++#endif
++
++	return retval;
++}
++
++int cpu_speedup_disable(struct boosting_config *boosting)
++{
++	int retval = 0;
++#if defined(CONFIG_CPU_FREQ_LIMIT) || defined(CONFIG_CPU_FREQ_LIMIT_USERSPACE)
++	if (boosting->min_cpufreq_limit) {
++		pr_debug("%s\n", __func__);
++		retval = set_freq_limit(FINGER_ID, LIMIT_RELEASE);
++		if (retval)
++			pr_err("booster stop failed. (%d)\n", retval);
++		pm_qos_remove_request(&boosting->pm_qos);
++	}
++#else
++	pr_debug("FP_CPU_SPEEDUP does not supported\n");
++#endif
++
++	return retval;
++}
+diff --git a/drivers/fingerprint/fingerprint_sysfs.c b/drivers/fingerprint/fingerprint_sysfs.c
+new file mode 100644
+index 000000000..5867d4cc7
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint_sysfs.c
+@@ -0,0 +1,116 @@
++/*
++ *  Copyright (C) 2017, Samsung Electronics Co. Ltd. All Rights Reserved.
++ *
++ *  This program is free software; you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation; either version 2 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ */
++
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/fingerprint_sysfs.c) to mainline 7.4.
++ *
++ * 7.4 changes:
++ * - class_create() lost its struct module * argument in 6.4:
++ *   class_create(THIS_MODULE, "fingerprint") -> class_create("fingerprint")
++ *   (both call sites below).
++ */
++
++#include "fingerprint_sysfs.h"
++
++struct class *fingerprint_class;
++EXPORT_SYMBOL_GPL(fingerprint_class);
++
++/*
++ * Create sysfs interface
++ */
++void set_fingerprint_attr(struct device *dev,
++	struct device_attribute *attributes[])
++{
++	int i;
++
++	for (i = 0; attributes[i] != NULL; i++)
++		if ((device_create_file(dev, attributes[i])) < 0)
++			pr_err("%s: fail device_create_file! %d\n", __func__, i);
++}
++
++int fingerprint_register(struct device *dev, void *drvdata,
++	struct device_attribute *attributes[], char *name)
++{
++	int ret = 0;
++
++	if (!fingerprint_class) {
++		fingerprint_class = class_create("fingerprint");
++		if (IS_ERR(fingerprint_class))
++			return PTR_ERR(fingerprint_class);
++	}
++
++	dev = device_create(fingerprint_class, NULL, 0, drvdata, "%s", name);
++
++	if (IS_ERR(dev)) {
++		ret = PTR_ERR(dev);
++		pr_err("%s: device_create failed! %d\n", __func__, ret);
++		return ret;
++	}
++
++	set_fingerprint_attr(dev, attributes);
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(fingerprint_register);
++
++void fingerprint_unregister(struct device *dev,
++	struct device_attribute *attributes[])
++{
++	int i;
++
++	for (i = 0; attributes[i] != NULL; i++)
++		device_remove_file(dev, attributes[i]);
++}
++EXPORT_SYMBOL_GPL(fingerprint_unregister);
++
++void destroy_fingerprint_class(void)
++{
++	if (fingerprint_class) {
++		class_destroy(fingerprint_class);
++		fingerprint_class = NULL;
++	}
++}
++EXPORT_SYMBOL_GPL(destroy_fingerprint_class);
++
++static int __init fingerprint_class_init(void)
++{
++	pr_info("%s\n", __func__);
++	fingerprint_class = class_create("fingerprint");
++
++	if (IS_ERR(fingerprint_class)) {
++		pr_err("%s, create fingerprint_class is failed.(err=%d)\n",
++			__func__, IS_ERR(fingerprint_class));
++		return PTR_ERR(fingerprint_class);
++	}
++
++	fingerprint_class->dev_uevent = NULL;
++
++	return 0;
++}
++
++static void __exit fingerprint_class_exit(void)
++{
++	if (fingerprint_class) {
++		class_destroy(fingerprint_class);
++		fingerprint_class = NULL;
++	}
++}
++
++subsys_initcall(fingerprint_class_init);
++module_exit(fingerprint_class_exit);
++
++MODULE_DESCRIPTION("fingerprint sysfs class");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/fingerprint/fingerprint_sysfs.h b/drivers/fingerprint/fingerprint_sysfs.h
+new file mode 100644
+index 000000000..0ee008ac0
+--- /dev/null
++++ b/drivers/fingerprint/fingerprint_sysfs.h
+@@ -0,0 +1,40 @@
++/*
++ *  Copyright (C) 2017, Samsung Electronics Co. Ltd. All Rights Reserved.
++ *
++ *  This program is free software; you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation; either version 2 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ */
++
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/fingerprint_sysfs.h) to mainline 7.4.
++ * Unchanged.
++ */
++
++#ifndef FINGERPRINTSYSFS_H_
++#define FINGERPRINTSYSFS_H_
++
++#include <linux/module.h>
++#include <linux/types.h>
++#include <linux/init.h>
++#include <linux/device.h>
++#include <linux/fs.h>
++#include <linux/err.h>
++
++void set_fingerprint_attr(struct device *dev,
++	struct device_attribute *attributes[]);
++int fingerprint_register(struct device *dev, void *drvdata,
++	struct device_attribute *attributes[], char *name);
++void fingerprint_unregister(struct device *dev,
++	struct device_attribute *attributes[]);
++void destroy_fingerprint_class(void);
++
++#endif
+diff --git a/drivers/fingerprint/gw9558x_common.c b/drivers/fingerprint/gw9558x_common.c
+new file mode 100644
+index 000000000..4e9bea506
+--- /dev/null
++++ b/drivers/fingerprint/gw9558x_common.c
+@@ -0,0 +1,871 @@
++/*
++ *  Copyright (C) 2018, Samsung Electronics Co. Ltd. All Rights Reserved.
++ *
++ *  This program is free software; you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation; either version 2 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ */
++
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/gw9558x_common.c) to mainline 7.4.
++ * Normal-SPI variant only (see fingerprint.h for why the secure/TZ
++ * variant is not ported).
++ *
++ * 7.4 changes:
++ * - GPIOs via the descriptor API: of_get_named_gpio() /
++ *   gpio_request() / gpio_direction_output() / gpio_set_value() /
++ *   gpio_get_value() were removed or are legacy-only in 7.4.
++ *   pwr/reset are now struct gpio_desc *, fetched with
++ *   devm_gpiod_get_optional() / devm_gpiod_get() from the standard
++ *   "pwr-gpios" / "reset-gpios" DT properties, driven with
++ *   gpiod_set_value_cansleep() / gpiod_get_value_cansleep().
++ *   gpio_free() in gw9558_cleanup_info() goes away (devm).
++ * - class_create() lost its struct module * argument in 6.4.
++ * - wakeup_source_init()/wakeup_source_create() are gone in 7.4;
++ *   the probe now uses wakeup_source_register() directly (this was
++ *   the 5.4 branch of the original #if ladder).
++ * - struct spi_driver.remove is void since 6.1 (the original already
++ *   had the version branch; the int branch is dropped).
++ */
++
++#include "fingerprint.h"
++#include "gw9558x_common.h"
++
++static LIST_HEAD(device_list);
++static DEFINE_MUTEX(device_list_lock);
++
++static const struct of_device_id gw9558_of_match[] = {
++	{ .compatible = "goodix,gw9558x", },
++	{},
++};
++MODULE_DEVICE_TABLE(of, gw9558_of_match);
++
++struct debug_logger *g_logger;
++
++static ssize_t bfs_values_show(struct device *dev,
++				      struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "\"FP_SPICLK\":\"%d\"\n",
++			gf_dev->clk_setting->spi_speed);
++}
++
++static ssize_t type_check_show(struct device *dev,
++				struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "%d\n", gf_dev->sensortype);
++}
++
++static ssize_t vendor_show(struct device *dev,
++	struct device_attribute *attr, char *buf)
++{
++	return snprintf(buf, PAGE_SIZE, "%s\n", "GOODIX");
++}
++
++static ssize_t name_show(struct device *dev,
++	struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "%s\n", gf_dev->chipid);
++}
++
++static ssize_t adm_show(struct device *dev,
++	struct device_attribute *attr, char *buf)
++{
++	return snprintf(buf, PAGE_SIZE, "%d\n", DETECT_ADM);
++}
++
++static ssize_t resetcnt_show(struct device *dev,
++			       struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "%d\n", gf_dev->reset_count);
++}
++
++static ssize_t resetcnt_store(struct device *dev,
++				struct device_attribute *attr, const char *buf,
++				size_t size)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	if (sysfs_streq(buf, "c")) {
++		gf_dev->reset_count = 0;
++		pr_info("initialization is done\n");
++	}
++	return size;
++}
++
++static ssize_t position_show(struct device *dev,
++	struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "%s\n", gf_dev->sensor_position);
++}
++
++static ssize_t rb_show(struct device *dev,
++	struct device_attribute *attr, char *buf)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	return snprintf(buf, PAGE_SIZE, "%s\n", gf_dev->rb);
++}
++
++static DEVICE_ATTR_RO(bfs_values);
++static DEVICE_ATTR_RO(type_check);
++static DEVICE_ATTR_RO(vendor);
++static DEVICE_ATTR_RO(name);
++static DEVICE_ATTR_RO(adm);
++static DEVICE_ATTR_RW(resetcnt);
++static DEVICE_ATTR_RO(position);
++static DEVICE_ATTR_RO(rb);
++
++static struct device_attribute *fp_attrs[] = {
++	&dev_attr_bfs_values,
++	&dev_attr_type_check,
++	&dev_attr_vendor,
++	&dev_attr_name,
++	&dev_attr_adm,
++	&dev_attr_resetcnt,
++	&dev_attr_position,
++	&dev_attr_rb,
++	NULL,
++};
++
++static ssize_t gw9558_read(struct file *filp, char __user *buf,
++		size_t count, loff_t *f_pos)
++{
++	return -EFAULT;
++}
++
++static ssize_t gw9558_write(struct file *filp, const char __user *buf,
++			size_t count, loff_t *f_pos)
++{
++	return -EFAULT;
++}
++
++static long gw9558_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
++{
++	struct gf_device *gf_dev = NULL;
++	unsigned int onoff = 0;
++	int retval = 0;
++	u8 temp = 0;
++
++	if (_IOC_TYPE(cmd) != GF_IOC_MAGIC)
++		return -EINVAL;
++
++	if (!filp || !filp->private_data) {
++		pr_err("NULL pointer passed\n");
++		return -EINVAL;
++	}
++
++	if (IS_ERR((void __user *)arg)) {
++		pr_err("invalid user space pointer %lu\n", arg);
++		return -EINVAL;
++	}
++
++	gf_dev = (struct gf_device *)filp->private_data;
++
++	switch (cmd) {
++	case GF_IOC_INIT:
++		pr_debug("GF_IOC_INIT\n");
++		if (copy_to_user((void __user *)arg, (void *)&temp, sizeof(temp)))
++			retval = -EFAULT;
++		break;
++
++	case GF_IOC_RESET:
++		pr_debug("GF_IOC_RESET\n");
++		gw9558_hw_reset(gf_dev, 0);
++		break;
++
++	case GF_IOC_ENABLE_SPI_CLK:
++		if (copy_from_user(&onoff, (void __user *)arg,
++					sizeof(onoff))) {
++			pr_err("Failed to copy spi_speed value from user to kernel\n");
++			retval = -EFAULT;
++			break;
++		}
++		pr_debug("GF_IOC_ENABLE_SPI_CLK : %d, fromUser : %d\n",
++				gf_dev->clk_setting->spi_speed, onoff);
++		spi_clk_enable(gf_dev->clk_setting);
++		break;
++
++	case GF_IOC_DISABLE_SPI_CLK:
++		pr_debug("GF_IOC_DISABLE_SPI_CLK\n");
++		spi_clk_disable(gf_dev->clk_setting);
++		break;
++
++	case GF_IOC_ENABLE_POWER:
++		pr_debug("GF_IOC_ENABLE_POWER\n");
++		gw9558_hw_power_enable(gf_dev, 1);
++		break;
++
++	case GF_IOC_DISABLE_POWER:
++		pr_debug("GF_IOC_DISABLE_POWER\n");
++		gw9558_hw_power_enable(gf_dev, 0);
++		break;
++
++	case GF_IOC_POWER_CONTROL:
++		if (copy_from_user(&onoff, (void __user *)arg,
++					sizeof(onoff))) {
++			pr_err("Failed to copy onoff value from user to kernel\n");
++			retval = -EFAULT;
++			break;
++		}
++		pr_debug("GF_IOC_POWER_CONTROL %d\n", onoff);
++		gw9558_hw_power_enable(gf_dev, onoff);
++		break;
++
++	case GF_IOC_GET_FW_INFO:
++		temp = 1;
++		pr_debug("GET_FW_INFO : 0x%x\n", temp);
++		if (copy_to_user((void __user *)arg, (void *)&temp,
++					sizeof(temp))) {
++			pr_err("Failed to copy data to user\n");
++			retval = -EFAULT;
++		}
++		break;
++
++	case GF_IOC_TRANSFER_RAW_CMD:
++		retval = gw9558_ioctl_transfer_raw_cmd(gf_dev, arg, (unsigned int)TANSFER_MAX_LEN);
++		break;
++
++	case GF_IOC_SPEEDUP:
++		if (copy_from_user(&onoff, (void __user *)arg,
++				   sizeof(onoff)) != 0) {
++			pr_err("Failed to copy speedup from user to kernel\n");
++			return -EFAULT;
++		}
++		if (onoff)
++			retval = cpu_speedup_enable(gf_dev->boosting);
++		else
++			retval = cpu_speedup_disable(gf_dev->boosting);
++		break;
++
++	case GF_MODEL_INFO:
++		pr_debug("GF_MODEL_INFO : %s\n", gf_dev->model_info);
++		if (copy_to_user((void __user *)arg, gf_dev->model_info, 10)) {
++			pr_err("Failed to copy data to user\n");
++			retval = -EFAULT;
++		}
++		break;
++
++	case GF_IOC_RESERVED01:
++	case GF_IOC_RESERVED02:
++	case GF_IOC_RESERVED03:
++	case GF_IOC_RESERVED04:
++	case GF_IOC_RESERVED05:
++	case GF_IOC_RESERVED06:
++	case GF_IOC_RESERVED07:
++		break;
++
++	default:
++		pr_err("doesn't support this command(%x)\n", cmd);
++		break;
++	}
++
++	return retval;
++}
++
++#ifdef CONFIG_COMPAT
++static long gw9558_compat_ioctl(struct file *filp, unsigned int cmd,
++		unsigned long arg)
++{
++	int retval = 0;
++
++	retval = filp->f_op->unlocked_ioctl(filp, cmd, arg);
++
++	return retval;
++}
++#endif
++
++static int gw9558_open(struct inode *inode, struct file *filp)
++{
++	struct gf_device *gf_dev = NULL;
++	int retval = -ENXIO;
++
++	pr_debug("Entry\n");
++	mutex_lock(&device_list_lock);
++	list_for_each_entry(gf_dev, &device_list, device_entry) {
++		if (gf_dev->devno == inode->i_rdev) {
++			pr_debug("Found\n");
++			retval = 0;
++			break;
++		}
++	}
++	mutex_unlock(&device_list_lock);
++
++	if (retval == 0) {
++		filp->private_data = gf_dev;
++		nonseekable_open(inode, filp);
++		pr_debug("Success to open device\n");
++	} else {
++		pr_err("No device for minor %d\n", iminor(inode));
++	}
++	return retval;
++}
++
++static int gw9558_release(struct inode *inode, struct file *filp)
++{
++	struct gf_device *gf_dev = NULL;
++
++	pr_debug("Entry\n");
++	gf_dev = filp->private_data;
++	return 0;
++}
++
++static const struct file_operations gw9558_fops = {
++	.owner = THIS_MODULE,
++	.write = gw9558_write,
++	.read = gw9558_read,
++	.unlocked_ioctl = gw9558_ioctl,
++#ifdef CONFIG_COMPAT
++	.compat_ioctl = gw9558_compat_ioctl,
++#endif
++	.open = gw9558_open,
++	.release = gw9558_release,
++};
++
++static void gw9558_work_func_debug(struct work_struct *work)
++{
++	int rst_value = -1;
++	struct debug_logger *logger;
++	struct gf_device *gf_dev;
++
++	logger = container_of(work, struct debug_logger, work_debug);
++	gf_dev = dev_get_drvdata(logger->dev);
++	if (gf_dev->reset_gpio)
++		rst_value = gpiod_get_value_cansleep(gf_dev->reset_gpio);
++
++	pr_debug("ldo: %d, sleep: %d, tz: %d type: %s\n",
++		gf_dev->ldo_onoff, rst_value, gf_dev->tz_mode,
++		gf_dev->sensortype > 0 ? gf_dev->chipid : sensor_status[gf_dev->sensortype + 2]);
++}
++
++int gw9558_pin_control(struct gf_device *gf_dev, bool pin_set)
++{
++	int retval = 0;
++
++	if (pin_set) {
++		if (!IS_ERR(gf_dev->pins_poweron)) {
++			retval = pinctrl_select_state(gf_dev->p, gf_dev->pins_poweron);
++			if (retval)
++				pr_err("can't set pin wakeup state\n");
++			pr_debug("idle\n");
++		}
++	} else {
++		if (!IS_ERR(gf_dev->pins_poweroff)) {
++			retval = pinctrl_select_state(gf_dev->p, gf_dev->pins_poweroff);
++			if (retval)
++				pr_err("can't set pin sleep state\n");
++			pr_debug("sleep\n");
++		}
++	}
++
++	return retval;
++}
++
++void gw9558_hw_power_enable(struct gf_device *gf_dev, u8 onoff)
++{
++	int retval = 0;
++
++	if (onoff && !gf_dev->ldo_onoff) {
++		gw9558_pin_control(gf_dev, 1);
++		if (gf_dev->pwr_gpio) {
++			gpiod_set_value_cansleep(gf_dev->pwr_gpio, 1);
++		} else	if (gf_dev->regulator_3p3 != NULL) {
++			retval = regulator_enable(gf_dev->regulator_3p3);
++			if (retval) {
++				pr_err("regulator enable failed, rc=%d\n", retval);
++				goto regulator_failed;
++			}
++		}
++		if (gf_dev->reset_gpio) {
++			usleep_range(11000, 11050);
++			gpiod_set_value_cansleep(gf_dev->reset_gpio, 1);
++		}
++		gf_dev->ldo_onoff = 1;
++	} else if (!onoff && gf_dev->ldo_onoff) {
++		if (gf_dev->reset_gpio) {
++			gpiod_set_value_cansleep(gf_dev->reset_gpio, 0);
++			usleep_range(11000, 11050);
++		}
++		if (gf_dev->pwr_gpio) {
++			gpiod_set_value_cansleep(gf_dev->pwr_gpio, 0);
++		} else if (gf_dev->regulator_3p3 != NULL) {
++			retval = regulator_disable(gf_dev->regulator_3p3);
++			if (retval) {
++				pr_err("regulator disable failed, rc=%d\n", retval);
++				if (gf_dev->reset_gpio)
++					gpiod_set_value_cansleep(gf_dev->reset_gpio, 1);
++				goto regulator_failed;
++			}
++		}
++		gf_dev->ldo_onoff = 0;
++		gw9558_pin_control(gf_dev, 0);
++	} else if (onoff == 0 || onoff == 1) {
++		pr_err("power is already %s\n",
++				(gf_dev->ldo_onoff ? "Enabled" : "Disabled"));
++	} else {
++		pr_err("can't support this value:%d\n", onoff);
++	}
++	pr_debug("status = %d\n", gf_dev->ldo_onoff);
++regulator_failed:
++	return;
++}
++
++void gw9558_hw_reset(struct gf_device *gf_dev, u8 delay)
++{
++	if (gf_dev->reset_gpio) {
++		gpiod_set_value_cansleep(gf_dev->reset_gpio, 0);
++		usleep_range(3000, 3050);
++		gpiod_set_value_cansleep(gf_dev->reset_gpio, 1);
++		usleep_range((delay * 1000), (delay * 1000) + 50);
++		gf_dev->reset_count++;
++	}
++}
++
++/* GPIO pins reference */
++int gw9558_get_gpio_dts_info(struct device *dev, struct gf_device *gf_dev)
++{
++	struct device_node *np = dev->of_node;
++	int retval = 0;
++
++	/* get pwr resource (optional: r8q powers the sensor from gpio67) */
++	gf_dev->pwr_gpio = devm_gpiod_get_optional(dev, "pwr", GPIOD_OUT_LOW);
++	if (IS_ERR(gf_dev->pwr_gpio)) {
++		retval = PTR_ERR(gf_dev->pwr_gpio);
++		pr_err("Failed to get PWR GPIO = %d\n", retval);
++		return retval;
++	}
++	if (!gf_dev->pwr_gpio)
++		pr_info("not use PWR GPIO\n");
++
++	if (of_property_read_string(np, "goodix,btp-regulator", &gf_dev->btp_vdd) < 0) {
++		pr_info("not use btp_regulator\n");
++		gf_dev->btp_vdd = NULL;
++	} else {
++		gf_dev->regulator_3p3 = regulator_get(NULL, gf_dev->btp_vdd);
++		if ((gf_dev->regulator_3p3) == NULL) {
++			pr_info("fail to get regulator_3p3\n");
++			return -EINVAL;
++		} else if (IS_ERR(gf_dev->regulator_3p3)) {
++			pr_info("fail to get regulator_3p3: %ld", PTR_ERR(gf_dev->regulator_3p3));
++			return PTR_ERR(gf_dev->regulator_3p3);
++		}
++		pr_info("btp_regulator ok\n");
++	}
++
++	/* get reset resource (mandatory) */
++	gf_dev->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(gf_dev->reset_gpio)) {
++		pr_err("RESET GPIO is invalid.\n");
++		return PTR_ERR(gf_dev->reset_gpio);
++	}
++
++	if (of_property_read_u32(np, "goodix,min_cpufreq_limit",
++			&gf_dev->boosting->min_cpufreq_limit))
++		gf_dev->boosting->min_cpufreq_limit = 0;
++
++	if (of_property_read_string_index(np, "goodix,chip_id", 0,
++			(const char **)&gf_dev->chipid))
++		gf_dev->chipid = "NULL";
++	pr_info("Chip ID:%s\n", gf_dev->chipid);
++
++	if (of_property_read_string_index(np, "goodix,position", 0,
++			(const char **)&gf_dev->sensor_position)) {
++		gf_dev->sensor_position = "14.31,0.00,9.10,9.10,14.80,14.80,12.00,12.00,5.00";
++	}
++	pr_info("position: %s\n", gf_dev->sensor_position);
++
++	if (of_property_read_string_index(np, "goodix,rb", 0,
++			(const char **)&gf_dev->rb)) {
++		gf_dev->rb = "525,-1,-1";
++	}
++	pr_info("rb: %s\n", gf_dev->rb);
++
++	if (of_property_read_string_index(np, "goodix,modelinfo", 0,
++			(const char **)&gf_dev->model_info)) {
++		gf_dev->model_info = "NONE";
++	}
++	pr_info("modelinfo: %s\n", gf_dev->model_info);
++
++	gf_dev->p = pinctrl_get_select_default(dev);
++	if (IS_ERR(gf_dev->p)) {
++		pr_err("failed pinctrl_get\n");
++		return PTR_ERR(gf_dev->p);
++	}
++	gf_dev->pins_poweroff = pinctrl_lookup_state(gf_dev->p, "pins_poweroff");
++	if (IS_ERR(gf_dev->pins_poweroff)) {
++		pr_err("could not get pins sleep_state (%li)\n",
++			PTR_ERR(gf_dev->pins_poweroff));
++	}
++
++	gf_dev->pins_poweron = pinctrl_lookup_state(gf_dev->p, "pins_poweron");
++	if (IS_ERR(gf_dev->pins_poweron)) {
++		pr_err("could not get pins idle_state (%li)\n",
++			PTR_ERR(gf_dev->pins_poweron));
++	}
++	return retval;
++}
++
++void gw9558_cleanup_info(struct gf_device *gf_dev)
++{
++	/* GPIOs are devm-managed now; nothing to free here. */
++	if (gf_dev->regulator_3p3) {
++		regulator_put(gf_dev->regulator_3p3);
++		pr_debug("remove regulator\n");
++	}
++}
++
++int gw9558_type_check(struct gf_device *gf_dev)
++{
++	int retval = -ENODEV;
++	unsigned char mcuid[2] = {0x00, 0x00};
++	u32 mcuid32 = 0;
++#if defined(CONFIG_SENSORS_FINGERPRINT_NORMALSPI)
++	unsigned char wake_wp_0[4] = {0x00, 0x01, 0x00, 0x00};
++	unsigned char spi_mode[4] =  {0x00, 0x01, 0x00, 0x11};
++#endif
++
++	gw9558_hw_power_enable(gf_dev, 1);
++	usleep_range(4950, 5000);
++#if defined(CONFIG_SENSORS_FINGERPRINT_NORMALSPI)
++	gw9558_spi_write_bytes(gf_dev, 0xe500, 4, wake_wp_0);
++	usleep_range(1000, 1050);
++	gw9558_spi_write_bytes(gf_dev, 0x0022, 4, spi_mode);
++	usleep_range(1000, 1050);
++#endif
++	gw9558_spi_read_bytes(gf_dev, 0x0000, 2, mcuid);
++	mcuid32 = mcuid[0] << 8 | mcuid[1];
++	pr_info("Sensor read : %x %x\n", mcuid[0], mcuid[1]);
++	pr_info("Sensor read : 0x%4x\n", mcuid32);
++	if (mcuid32 == G3_MCU_ID) {
++		gf_dev->sensortype = SENSOR_OK;
++		pr_info("sensor type is G3 %s\n", gf_dev->chipid);
++		retval = 0;
++	} else if (mcuid32 == GX_MCU_ID) {
++		gf_dev->sensortype = SENSOR_OK;
++		pr_info("sensor type is GX %s\n", gf_dev->chipid);
++		retval = 0;
++	} else if (mcuid32 == G3S_MCU_ID) {
++		gf_dev->sensortype = SENSOR_OK;
++		pr_info("sensor type is G3S %s\n", gf_dev->chipid);
++		retval = 0;
++	} else {
++		gf_dev->sensortype = SENSOR_FAILED;
++		pr_err("sensor type is FAILED 0x%4x\n", mcuid32);
++	}
++	gw9558_hw_power_enable(gf_dev, 0);
++
++	return retval;
++}
++
++static struct gf_device *alloc_platformdata(struct device *dev)
++{
++	struct gf_device *gf_dev;
++
++	gf_dev = devm_kzalloc(dev, sizeof(struct gf_device), GFP_KERNEL);
++	if (gf_dev == NULL)
++		return NULL;
++
++	gf_dev->clk_setting = devm_kzalloc(dev, sizeof(*gf_dev->clk_setting), GFP_KERNEL);
++	if (gf_dev->clk_setting == NULL)
++		return NULL;
++
++	gf_dev->boosting = devm_kzalloc(dev, sizeof(*gf_dev->boosting), GFP_KERNEL);
++	if (gf_dev->boosting == NULL)
++		return NULL;
++
++	gf_dev->logger = devm_kzalloc(dev, sizeof(*gf_dev->logger), GFP_KERNEL);
++	if (gf_dev->logger == NULL)
++		return NULL;
++
++	return gf_dev;
++}
++
++static int gw9558_probe_common(struct device *dev, struct gf_device *gf_dev)
++{
++	int retval = -EINVAL;
++	int retry = 0;
++
++	pr_info("Entry\n");
++
++	spin_lock_init(&gf_dev->spi_lock);
++	INIT_LIST_HEAD(&gf_dev->device_entry);
++
++	/* Initialize the driver data */
++	gf_dev->device_count = 0;
++	gf_dev->ldo_onoff = 0;
++	gf_dev->reset_count = 0;
++	gf_dev->dev = dev;
++	gf_dev->logger->dev = dev;
++	dev_set_drvdata(dev, gf_dev);
++
++	/* get gpio info from dts or defination */
++	retval = gw9558_get_gpio_dts_info(dev, gf_dev);
++	if (retval < 0) {
++		pr_err("Failed to get gpio info:%d\n", retval);
++		goto gw9558_probe_get_gpio;
++	}
++	gw9558_spi_setup_conf(gf_dev, 1);
++
++	/* set AP spectific configuration */
++	retval = spi_clk_register(gf_dev->clk_setting, dev);
++	if (retval < 0) {
++		pr_err("Failed to register spi clk:%d\n", retval);
++		goto gw9558_probe_spi_clk_register;
++	}
++	/* create class */
++	gf_dev->class = class_create(GF_CLASS_NAME);
++	if (IS_ERR(gf_dev->class)) {
++		pr_err("Failed to create class.\n");
++		retval = -ENODEV;
++		goto gw9558_probe_class_create;
++	}
++
++	/* get device no */
++	if (GF_DEV_MAJOR > 0) {
++		gf_dev->devno = MKDEV(GF_DEV_MAJOR, gf_dev->device_count++);
++		retval = register_chrdev_region(gf_dev->devno, 1, GF_DEV_NAME);
++	} else {
++		retval = alloc_chrdev_region(&gf_dev->devno,
++				gf_dev->device_count++, 1, GF_DEV_NAME);
++	}
++	if (retval < 0) {
++		pr_err("Failed to alloc devno.\n");
++		goto gw9558_probe_devno;
++	} else {
++		pr_info("major=%d, minor=%d\n",
++				MAJOR(gf_dev->devno), MINOR(gf_dev->devno));
++	}
++
++	/* create device */
++	gf_dev->fp_device = device_create(gf_dev->class, dev,
++			gf_dev->devno, gf_dev, GF_DEV_NAME);
++	if (IS_ERR(gf_dev->fp_device)) {
++		pr_err("Failed to create device.\n");
++		retval = -ENODEV;
++		goto gw9558_probe_device;
++	} else {
++		mutex_lock(&device_list_lock);
++		list_add(&gf_dev->device_entry, &device_list);
++		mutex_unlock(&device_list_lock);
++		pr_info("device create success.\n");
++	}
++
++	do {
++		retval = gw9558_type_check(gf_dev);
++		pr_info("type (%u), retry (%d)\n", gf_dev->sensortype, retry);
++	} while (!gf_dev->sensortype && ++retry < 3);
++
++	if (retval == -ENODEV)
++		pr_err("type_check failed\n");
++
++	/* create sysfs */
++	retval = fingerprint_register(gf_dev->fp_device,
++		gf_dev, fp_attrs, "fingerprint");
++	if (retval) {
++		pr_err("sysfs register failed\n");
++		goto gw9558_probe_sysfs;
++	}
++
++	/* cdev init and add */
++	cdev_init(&gf_dev->cdev, &gw9558_fops);
++	gf_dev->cdev.owner = THIS_MODULE;
++	retval = cdev_add(&gf_dev->cdev, gf_dev->devno, 1);
++	if (retval) {
++		pr_err("Failed to add cdev.\n");
++		goto gw9558_probe_cdev;
++	}
++
++	gf_dev->clk_setting->spi_wake_lock =
++		wakeup_source_register(gf_dev->dev, "gw9558_wake_lock");
++
++	g_logger = gf_dev->logger;
++	retval = set_fp_debug_timer(gf_dev->logger, gw9558_work_func_debug);
++	if (retval)
++		goto gw9558_probe_debug_timer;
++	enable_fp_debug_timer(gf_dev->logger);
++
++	pr_info("probe finished\n");
++	return 0;
++
++gw9558_probe_debug_timer:
++	cdev_del(&gf_dev->cdev);
++gw9558_probe_cdev:
++	fingerprint_unregister(gf_dev->fp_device, fp_attrs);
++gw9558_probe_sysfs:
++	device_destroy(gf_dev->class, gf_dev->devno);
++	list_del(&gf_dev->device_entry);
++gw9558_probe_device:
++	unregister_chrdev_region(gf_dev->devno, 1);
++gw9558_probe_devno:
++	class_destroy(gf_dev->class);
++gw9558_probe_class_create:
++	spi_clk_unregister(gf_dev->clk_setting);
++gw9558_probe_spi_clk_register:
++gw9558_probe_get_gpio:
++	pr_err("failed. %d", retval);
++	return retval;
++}
++
++static int gw9558_probe(struct spi_device *spi)
++{
++	int retval = -ENOMEM;
++	struct gf_device *gf_dev = NULL;
++
++	pr_info("spi_driver Entry\n");
++
++	gf_dev = alloc_platformdata(&spi->dev);
++	if (gf_dev == NULL)
++		goto gw9558_spi_probe_alloc_failed;
++
++	spi->mode = SPI_MODE_0;
++	spi->max_speed_hz = (unsigned int)GW9558_SPI_BAUD_RATE;
++	spi->bits_per_word = 8;
++	gf_dev->clk_setting->spi_speed = (unsigned int)GW9558_SPI_BAUD_RATE;
++	gf_dev->prev_bits_per_word = 8;
++	gf_dev->tz_mode = false;
++	gf_dev->spi = spi;
++	mutex_init(&gf_dev->buf_lock);
++
++	if (spi_setup(gf_dev->spi)) {
++		pr_err("failed to setup spi conf\n");
++		goto gw9558_spi_spi_setup_failed;
++	} else {
++		pr_info("setup spi success.\n");
++	}
++
++	/* init transfer buffer */
++	retval = gw9558_init_buffer(gf_dev);
++	if (retval < 0) {
++		pr_err("Failed to Init transfer buffer.\n");
++		goto gw9558_spi_init_buffer_failed;
++	}
++
++	retval = gw9558_probe_common(&spi->dev, gf_dev);
++	if (retval)
++		goto gw9558_spi_probe_failed;
++
++	pr_info("is successful\n");
++	return retval;
++
++gw9558_spi_probe_failed:
++	gw9558_free_buffer(gf_dev);
++gw9558_spi_init_buffer_failed:
++gw9558_spi_spi_setup_failed:
++	mutex_destroy(&gf_dev->buf_lock);
++	gf_dev = NULL;
++gw9558_spi_probe_alloc_failed:
++	pr_err("is failed : %d\n", retval);
++	return retval;
++}
++
++static int gw9558_remove_common(struct device *dev)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	pr_info("Entry\n");
++
++	gw9558_hw_power_enable(gf_dev, 0);
++	spi_clk_unregister(gf_dev->clk_setting);
++	disable_fp_debug_timer(gf_dev->logger);
++	wakeup_source_unregister(gf_dev->clk_setting->spi_wake_lock);
++	gw9558_cleanup_info(gf_dev);
++	fingerprint_unregister(gf_dev->fp_device, fp_attrs);
++	cdev_del(&gf_dev->cdev);
++	device_destroy(gf_dev->class, gf_dev->devno);
++	list_del(&gf_dev->device_entry);
++
++	unregister_chrdev_region(gf_dev->devno, 1);
++	class_destroy(gf_dev->class);
++	return 0;
++}
++
++static void gw9558_remove(struct spi_device *spi)
++{
++	struct gf_device *gf_dev = spi_get_drvdata(spi);
++
++	gw9558_free_buffer(gf_dev);
++	gw9558_remove_common(&spi->dev);
++
++	mutex_destroy(&gf_dev->buf_lock);
++	spin_lock_irq(&gf_dev->spi_lock);
++	gf_dev->spi = NULL;
++	spin_unlock_irq(&gf_dev->spi_lock);
++	gf_dev = NULL;
++}
++
++static int gw9558_pm_suspend(struct device *dev)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	pr_debug("Entry\n");
++	disable_fp_debug_timer(gf_dev->logger);
++	return 0;
++}
++
++static int gw9558_pm_resume(struct device *dev)
++{
++	struct gf_device *gf_dev = dev_get_drvdata(dev);
++
++	pr_debug("Entry\n");
++	enable_fp_debug_timer(gf_dev->logger);
++	return 0;
++}
++
++static const struct dev_pm_ops gw9558_pm_ops = {
++	.suspend = gw9558_pm_suspend,
++	.resume = gw9558_pm_resume
++};
++
++static struct spi_driver gw9558_spi_driver = {
++	.driver = {
++		.name = GF_DEV_NAME,
++		.bus = &spi_bus_type,
++		.owner = THIS_MODULE,
++		.pm = &gw9558_pm_ops,
++		.of_match_table = gw9558_of_match,
++	},
++	.probe = gw9558_probe,
++	.remove = gw9558_remove,
++};
++
++static int __init gw9558_init(void)
++{
++	int retval = 0;
++
++	pr_info("Entry\n");
++	retval = spi_register_driver(&gw9558_spi_driver);
++	if (retval < 0) {
++		pr_err("Failed to register SPI driver.\n");
++		return -EINVAL;
++	}
++	return retval;
++}
++module_init(gw9558_init);
++
++static void __exit gw9558_exit(void)
++{
++	pr_info("Entry\n");
++	spi_unregister_driver(&gw9558_spi_driver);
++}
++module_exit(gw9558_exit);
++
++MODULE_AUTHOR("fp.sec@samsung.com");
++MODULE_DESCRIPTION("Samsung Electronics Inc. GW9558 driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/fingerprint/gw9558x_common.h b/drivers/fingerprint/gw9558x_common.h
+new file mode 100644
+index 000000000..1eb6a010e
+--- /dev/null
++++ b/drivers/fingerprint/gw9558x_common.h
+@@ -0,0 +1,163 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/gw9558x_common.h) to mainline 7.4.
++ * Normal-SPI variant only (see fingerprint.h for why the secure/TZ
++ * variant is not ported).
++ *
++ * 7.4 changes:
++ * - <linux/of_gpio.h> is gone: of_get_named_gpio() was removed from
++ *   mainline. Power/reset GPIOs are now struct gpio_desc *, fetched
++ *   with devm_gpiod_get*() from the standard "pwr-gpios" /
++ *   "reset-gpios" DT properties (see gw9558x_common.c and the r8q DT).
++ * - <linux/spi/spidev.h> is gone in 7.4 and was unused here; dropped.
++ * - The ENABLE_SENSORS_FPRINT_SECURE guards are dropped: the
++ *   GF_IOC_SET_SENSOR_TYPE ioctl and the fp_spi_pclk/sclk clock
++ *   members belonged to the secure variant only.
++ * - struct gf_device keeps tz_mode (always false here) because the
++ *   debug work function prints it.
++ */
++
++#ifndef __GF_SPI_DRIVER_H
++#define __GF_SPI_DRIVER_H
++
++#include <linux/types.h>
++#include <linux/cdev.h>
++#include <linux/pm_wakeup.h>
++#include <linux/delay.h>
++#include <linux/workqueue.h>
++#include <linux/gpio/consumer.h>
++#include <linux/regulator/consumer.h>
++#include <linux/timer.h>
++#include <linux/err.h>
++#include <linux/spi/spi.h>
++#include <linux/device.h>
++#include <linux/mutex.h>
++#include <linux/io.h>
++#include <linux/version.h>
++#include <linux/uaccess.h>
++#include <linux/pm_qos.h>
++#include <linux/cpufreq.h>
++#include <linux/of.h>
++#include <linux/of_irq.h>
++#include <linux/of_platform.h>
++#include <linux/pinctrl/consumer.h>
++#ifdef CONFIG_COMPAT
++#include <linux/compat.h>
++#endif
++#include "fingerprint_common.h"
++
++#define GF_IOC_MAGIC	'g'
++
++#define G3_MCU_ID  0x1303
++#define GX_MCU_ID  0x1306
++#define G3S_MCU_ID 0x1231
++#define GW9558_SPI_BAUD_RATE 25000000
++#define TANSFER_MAX_LEN (512*1024)
++#define SPI_TRANSFER_DELAY 5
++
++#define GF_DEV_NAME "goodix_fp"
++#define GF_DEV_MAJOR 0	/* assigned */
++#define GF_CLASS_NAME "goodix_fp"
++
++struct gf_ioc_transfer {
++	u8 cmd;    /* spi read = 0, spi  write = 1 */
++	u8 reserved;
++	u16 addr;
++	u32 len;
++	u8 *buf;
++};
++
++struct gf_ioc_transfer_raw {
++	u32 len;
++	u8 *read_buf;
++	u8 *write_buf;
++	uint32_t high_time;
++	uint32_t bits_per_word;
++};
++
++/* define commands */
++#define GF_IOC_INIT                     _IOR(GF_IOC_MAGIC, 0, u8)
++#define GF_IOC_RESET                    _IO(GF_IOC_MAGIC, 2)
++#define GF_IOC_ENABLE_SPI_CLK           _IOW(GF_IOC_MAGIC, 5, uint32_t)
++#define GF_IOC_DISABLE_SPI_CLK          _IO(GF_IOC_MAGIC, 6)
++#define GF_IOC_ENABLE_POWER             _IO(GF_IOC_MAGIC, 7)
++#define GF_IOC_DISABLE_POWER            _IO(GF_IOC_MAGIC, 8)
++#define GF_IOC_GET_FW_INFO              _IOR(GF_IOC_MAGIC, 11, u8)
++#define GF_IOC_TRANSFER_CMD             _IOWR(GF_IOC_MAGIC, 15, struct gf_ioc_transfer)
++#define GF_IOC_TRANSFER_RAW_CMD         _IOWR(GF_IOC_MAGIC, 16, struct gf_ioc_transfer_raw)
++#define GF_IOC_POWER_CONTROL            _IOW(GF_IOC_MAGIC, 19, unsigned int)
++#define GF_IOC_SPEEDUP                  _IOW(GF_IOC_MAGIC, 20, unsigned int)
++#define GF_MODEL_INFO                   _IOR(GF_IOC_MAGIC, 23, unsigned int)
++#define GF_IOC_RESERVED01               _IO(GF_IOC_MAGIC, 1)
++#define GF_IOC_RESERVED02               _IO(GF_IOC_MAGIC, 3)
++#define GF_IOC_RESERVED03               _IO(GF_IOC_MAGIC, 4)
++#define GF_IOC_RESERVED04               _IO(GF_IOC_MAGIC, 10)
++#define GF_IOC_RESERVED05               _IO(GF_IOC_MAGIC, 12)
++#define GF_IOC_RESERVED06               _IOW(GF_IOC_MAGIC, 21, unsigned int)
++#define GF_IOC_RESERVED07               _IOR(GF_IOC_MAGIC, 22, unsigned int)
++
++#define GF_IOC_MAXNR                    24 /* THIS MACRO IS NOT USED NOW... */
++
++struct gf_device {
++	dev_t devno;
++	struct cdev cdev;
++	struct device *dev;
++	struct device *fp_device;
++	struct class *class;
++	struct spi_device *spi;
++	struct list_head device_entry;
++	int device_count;
++	spinlock_t spi_lock;
++	struct gpio_desc *pwr_gpio;
++	struct gpio_desc *reset_gpio;
++	int prev_bits_per_word;
++	unsigned int min_cpufreq_limit;
++	struct pm_qos_request pm_qos;
++	u8 *spi_buffer;
++	u8 *tx_buf;
++	u8 *rx_buf;
++	struct mutex buf_lock;
++	int sensortype;
++	int reset_count;
++	bool ldo_onoff;
++	bool tz_mode;
++	const char *chipid;
++	const char *sensor_position;
++	const char *rb;
++	const char *btp_vdd;
++	struct regulator *regulator_3p3;
++	struct pinctrl *p;
++	struct pinctrl_state *pins_poweron;
++	struct pinctrl_state *pins_poweroff;
++	const char *model_info;
++	struct spi_clk_setting *clk_setting;
++	struct boosting_config *boosting;
++	struct debug_logger *logger;
++};
++
++int gw9558_get_gpio_dts_info(struct device *dev, struct gf_device *gf_dev);
++void gw9558_cleanup_info(struct gf_device *gf_dev);
++void gw9558_hw_power_enable(struct gf_device *gf_dev, u8 onoff);
++void gw9558_hw_reset(struct gf_device *gf_dev, u8 delay);
++int gw9558_pin_control(struct gf_device *gf_dev, bool pin_set);
++int gw9558_type_check(struct gf_device *gf_dev);
++
++void gw9558_spi_setup_conf(struct gf_device *gf_dev, u32 bits);
++int gw9558_spi_read_bytes(struct gf_device *gf_dev, u16 addr,
++		u32 data_len, u8 *rx_buf);
++int gw9558_spi_write_bytes(struct gf_device *gf_dev, u16 addr,
++		u32 data_len, u8 *tx_buf);
++int gw9558_spi_read_byte(struct gf_device *gf_dev, u16 addr, u8 *value);
++int gw9558_spi_write_byte(struct gf_device *gf_dev, u16 addr, u8 value);
++int gw9558_ioctl_transfer_raw_cmd(struct gf_device *gf_dev,
++		unsigned long arg, unsigned int bufsiz);
++int gw9558_init_buffer(struct gf_device *gf_dev);
++int gw9558_free_buffer(struct gf_device *gf_dev);
++
++extern int fingerprint_register(struct device *dev, void *drvdata,
++	struct device_attribute *attributes[], char *name);
++extern void fingerprint_unregister(struct device *dev,
++	struct device_attribute *attributes[]);
++
++#endif	/* __GF_SPI_DRIVER_H */
+diff --git a/drivers/fingerprint/gw9558x_spidev.c b/drivers/fingerprint/gw9558x_spidev.c
+new file mode 100644
+index 000000000..dbf73f26e
+--- /dev/null
++++ b/drivers/fingerprint/gw9558x_spidev.c
+@@ -0,0 +1,288 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Ported from Samsung sm8250 4.19.325
++ * (drivers/fingerprint/gw9558x_spidev.c) to mainline 7.4.
++ * Normal-SPI variant only (see fingerprint.h).
++ *
++ * 7.4 changes: none needed. The outer
++ * #ifndef ENABLE_SENSORS_FPRINT_SECURE wrapper is dropped (the secure
++ * variant is not ported); set_delay_in_spi_transfer() already uses
++ * the struct spi_delay form (xfer->delay.unit/value) for kernels
++ * newer than 5.10.
++ */
++#include "fingerprint.h"
++#include "gw9558x_common.h"
++
++void gw9558_spi_setup_conf(struct gf_device *gf_dev, u32 bits)
++{
++	gf_dev->spi->bits_per_word = 8 * bits;
++	if (gf_dev->prev_bits_per_word != gf_dev->spi->bits_per_word) {
++		if (spi_setup(gf_dev->spi))
++			pr_err("failed to setup spi conf\n");
++		pr_info("prev-bpw:%d, bpw:%d\n",
++				gf_dev->prev_bits_per_word, gf_dev->spi->bits_per_word);
++		gf_dev->prev_bits_per_word = gf_dev->spi->bits_per_word;
++	}
++}
++
++int gw9558_spi_read_bytes(struct gf_device *gf_dev, u16 addr,
++		u32 data_len, u8 *rx_buf)
++{
++	struct spi_message msg;
++	struct spi_transfer *xfer = NULL;
++	u8 *tmp_buf = NULL;
++
++	xfer = kzalloc(sizeof(*xfer) * 2, GFP_KERNEL);
++	if (xfer == NULL)
++		return -ENOMEM;
++
++	tmp_buf = gf_dev->spi_buffer;
++
++	spi_message_init(&msg);
++	*tmp_buf = 0xF0;
++	*(tmp_buf + 1) = (u8)((addr >> 8) & 0xFF);
++	*(tmp_buf + 2) = (u8)(addr & 0xFF);
++	xfer[0].tx_buf = tmp_buf;
++	xfer[0].len = 3;
++	set_delay_in_spi_transfer(&xfer[0], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[0], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	spi_message_init(&msg);
++	/* memset((tmp_buf + 4), 0x00, data_len + 1); */
++	/* 4 bytes align */
++	*(tmp_buf + 4) = 0xF1;
++	xfer[1].tx_buf = tmp_buf + 4;
++	xfer[1].rx_buf = tmp_buf + 4;
++	xfer[1].len = data_len + 1;
++	set_delay_in_spi_transfer(&xfer[1], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[1], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	memcpy(rx_buf, (tmp_buf + 5), data_len);
++
++	kfree(xfer);
++	if (xfer != NULL)
++		xfer = NULL;
++
++	return 0;
++}
++
++int gw9558_spi_write_bytes(struct gf_device *gf_dev, u16 addr,
++		u32 data_len, u8 *tx_buf)
++{
++	struct spi_message msg;
++	struct spi_transfer *xfer = NULL;
++	u8 *tmp_buf = NULL;
++
++	xfer = kzalloc(sizeof(*xfer), GFP_KERNEL);
++	if (xfer == NULL)
++		return -ENOMEM;
++
++	tmp_buf = gf_dev->spi_buffer;
++
++	spi_message_init(&msg);
++	*tmp_buf = 0xF0;
++	*(tmp_buf + 1) = (u8)((addr >> 8) & 0xFF);
++	*(tmp_buf + 2) = (u8)(addr & 0xFF);
++	memcpy(tmp_buf + 3, tx_buf, data_len);
++	xfer[0].len = data_len + 3;
++	xfer[0].tx_buf = tmp_buf;
++	set_delay_in_spi_transfer(&xfer[0], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[0], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	kfree(xfer);
++	if (xfer != NULL)
++		xfer = NULL;
++
++	return 0;
++}
++
++int gw9558_spi_read_byte(struct gf_device *gf_dev, u16 addr, u8 *value)
++{
++	struct spi_message msg;
++	struct spi_transfer *xfer = NULL;
++
++	xfer = kzalloc(sizeof(*xfer) * 2, GFP_KERNEL);
++	if (xfer == NULL)
++		return -ENOMEM;
++
++	spi_message_init(&msg);
++	*gf_dev->spi_buffer = 0xF0;
++	*(gf_dev->spi_buffer + 1) = (u8)((addr >> 8) & 0xFF);
++	*(gf_dev->spi_buffer + 2) = (u8)(addr & 0xFF);
++
++	xfer[0].tx_buf = gf_dev->spi_buffer;
++	xfer[0].len = 3;
++	set_delay_in_spi_transfer(&xfer[0], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[0], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	spi_message_init(&msg);
++	/* 4 bytes align */
++	*(gf_dev->spi_buffer + 4) = 0xF1;
++	xfer[1].tx_buf = gf_dev->spi_buffer + 4;
++	xfer[1].rx_buf = gf_dev->spi_buffer + 4;
++	xfer[1].len = 2;
++	set_delay_in_spi_transfer(&xfer[1], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[1], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	*value = *(gf_dev->spi_buffer + 5);
++
++	kfree(xfer);
++	if (xfer != NULL)
++		xfer = NULL;
++
++	return 0;
++}
++
++int gw9558_spi_write_byte(struct gf_device *gf_dev, u16 addr, u8 value)
++{
++	struct spi_message msg;
++	struct spi_transfer *xfer = NULL;
++
++	xfer = kzalloc(sizeof(*xfer), GFP_KERNEL);
++	if (xfer == NULL)
++		return -ENOMEM;
++
++	spi_message_init(&msg);
++	*gf_dev->spi_buffer = 0xF0;
++	*(gf_dev->spi_buffer + 1) = (u8)((addr >> 8) & 0xFF);
++	*(gf_dev->spi_buffer + 2) = (u8)(addr & 0xFF);
++	*(gf_dev->spi_buffer + 3) = value;
++
++	xfer[0].tx_buf = gf_dev->spi_buffer;
++	xfer[0].len = 3 + 1;
++	set_delay_in_spi_transfer(&xfer[0], SPI_TRANSFER_DELAY);
++	spi_message_add_tail(&xfer[0], &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	kfree(xfer);
++	if (xfer != NULL)
++		xfer = NULL;
++
++	return 0;
++}
++
++static int gw9558_spi_transfer_raw(struct gf_device *gf_dev, u8 *tx_buf,
++		u8 *rx_buf, u32 len)
++{
++	struct spi_message msg;
++	struct spi_transfer xfer;
++
++	spi_message_init(&msg);
++	memset(&xfer, 0, sizeof(struct spi_transfer));
++
++	xfer.tx_buf = tx_buf;
++	xfer.rx_buf = rx_buf;
++	xfer.len = len;
++	spi_message_add_tail(&xfer, &msg);
++	spi_sync(gf_dev->spi, &msg);
++
++	return 0;
++}
++
++int gw9558_ioctl_transfer_raw_cmd(struct gf_device *gf_dev,
++		unsigned long arg, unsigned int bufsiz)
++{
++	struct gf_ioc_transfer_raw ioc_xraw;
++	u8 *tx_buf = NULL;
++	u8 *rx_buf = NULL;
++	int retval = 0;
++
++	if (copy_from_user(&ioc_xraw, (void __user *)arg,
++			sizeof(struct gf_ioc_transfer_raw))) {
++		pr_err("Failed to copy gf_ioc_transfer_raw from user to kernel\n");
++		return -EFAULT;
++	}
++
++	if ((ioc_xraw.len > bufsiz) || (ioc_xraw.len == 0)) {
++		pr_err("request transfer length larger than maximum buffer\n");
++		return -EINVAL;
++	}
++
++	if (ioc_xraw.read_buf == NULL || ioc_xraw.write_buf == NULL) {
++		pr_err("read buf and write buf can not equal to NULL simultaneously.\n");
++		return -EINVAL;
++	}
++
++	/*
++	 * Stage the payload into private buffers first so that no userspace
++	 * access is performed while holding buf_lock. Holding a sleeping lock
++	 * across copy_{to,from}_user() allows a fault on the userspace buffer
++	 * to stall the lock and, with it, the serialized SPI transfer path.
++	 */
++	tx_buf = memdup_user((void __user *)ioc_xraw.write_buf, ioc_xraw.len);
++	if (IS_ERR(tx_buf))
++		return PTR_ERR(tx_buf);
++
++	rx_buf = kzalloc(ioc_xraw.len, GFP_KERNEL);
++	if (!rx_buf) {
++		kfree(tx_buf);
++		return -ENOMEM;
++	}
++
++	/*
++	 * setup_conf mutates spi->bits_per_word and calls spi_setup().
++	 * It must stay inside buf_lock together with the transfer so two
++	 * concurrent raw-command ioctls cannot interleave configuration
++	 * and SPI I/O.  Only the usercopies sit outside the lock.
++	 */
++	mutex_lock(&gf_dev->buf_lock);
++	gw9558_spi_setup_conf(gf_dev, ioc_xraw.bits_per_word);
++	memcpy(gf_dev->tx_buf, tx_buf, ioc_xraw.len);
++	gw9558_spi_transfer_raw(gf_dev, gf_dev->tx_buf, gf_dev->rx_buf,
++			ioc_xraw.len);
++	memcpy(rx_buf, gf_dev->rx_buf, ioc_xraw.len);
++	mutex_unlock(&gf_dev->buf_lock);
++
++	if (copy_to_user((void __user *)ioc_xraw.read_buf, rx_buf,
++			ioc_xraw.len)) {
++		pr_err("Failed to copy gf_ioc_transfer_raw from kernel to user\n");
++		retval = -EFAULT;
++	}
++
++	kfree(tx_buf);
++	kfree(rx_buf);
++
++	return retval;
++}
++
++int gw9558_init_buffer(struct gf_device *gf_dev)
++{
++	int len = TANSFER_MAX_LEN;
++
++	gf_dev->spi_buffer = kzalloc(len, GFP_KERNEL);
++	if (!gf_dev->spi_buffer)
++		goto err_spi_buffer;
++
++	gf_dev->tx_buf = kzalloc(len, GFP_KERNEL);
++	if (!gf_dev->tx_buf)
++		goto err_tx_buffer;
++
++	gf_dev->rx_buf = kzalloc(len, GFP_KERNEL);
++	if (!gf_dev->rx_buf)
++		goto err_rx_buffer;
++
++	return 0;
++
++err_rx_buffer:
++	kfree(gf_dev->tx_buf);
++	gf_dev->tx_buf = NULL;
++err_tx_buffer:
++	kfree(gf_dev->spi_buffer);
++	gf_dev->spi_buffer = NULL;
++err_spi_buffer:
++	pr_err("failed to allocate fingerprint transfer buffers\n");
++	return -ENOMEM;
++}
++
++int gw9558_free_buffer(struct gf_device *gf_dev)
++{
++	kfree(gf_dev->spi_buffer);
++	kfree(gf_dev->tx_buf);
++	kfree(gf_dev->rx_buf);
++	return 0;
++}
+diff --git a/drivers/firmware/qcom/Kconfig b/drivers/firmware/qcom/Kconfig
+index 3ad22f8fc..40ea40ce8 100644
+--- a/drivers/firmware/qcom/Kconfig
++++ b/drivers/firmware/qcom/Kconfig
+@@ -80,3 +80,15 @@ config QCOM_QSEECOM_UEFISECAPP
+ 	  platforms.
+ 
+ endmenu
++
++config QCOM_QSEECOM_VENDOR
++	bool "Vendor-compatible /dev/qseecom chardev"
++	depends on QCOM_QSEECOM
++	default y
++	help
++	  Chardev implementing the downstream QSEECOM ioctl ABI
++	  (load app, send cmd, listeners) on top of the mainline
++	  QSEECOM SCM interface, for downstream userspace such as
++	  qseecomd and hardware-backed keymaster/gatekeeper HALs.
++	  Needed for the Goodix GW9558 securefp TA (FOD, autoria
++	  Hirumisu; reference: derekross/omamobile FINGERPRINT-PLAN).
+diff --git a/drivers/firmware/qcom/Makefile b/drivers/firmware/qcom/Makefile
+index 88ce74d74..79229fb9f 100644
+--- a/drivers/firmware/qcom/Makefile
++++ b/drivers/firmware/qcom/Makefile
+@@ -11,3 +11,4 @@ obj-$(CONFIG_QCOM_QSEECOM)	+= qcom_qseecom.o
+ obj-$(CONFIG_QCOM_QSEECOM_UEFISECAPP) += qcom_qseecom_uefisecapp.o
+ obj-$(CONFIG_QCOM_PAS)		+= qcom_pas.o
+ obj-$(CONFIG_QCOM_PAS_TEE)	+= qcom_pas_tee.o
++obj-$(CONFIG_QCOM_QSEECOM_VENDOR) += qcom_qseecom_vendor.o
+diff --git a/drivers/firmware/qcom/qcom_qseecom_vendor.c b/drivers/firmware/qcom/qcom_qseecom_vendor.c
+new file mode 100644
+index 000000000..8f60b2ad6
+--- /dev/null
++++ b/drivers/firmware/qcom/qcom_qseecom_vendor.c
+@@ -0,0 +1,899 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Vendor-compatible /dev/qseecom chardev for downstream userspace
++ * (qseecomd, keymaster/gatekeeper HALs via libQSEEComAPI), layered on
++ * the mainline QSEECOM SCM interface.
++ *
++ * Downstream buffers arrive as dma-buf fds whose physical layout TZ
++ * cannot necessarily consume (and, with SHMBRIDGE tzmem, must not).
++ * Every buffer handed to TZ is therefore mirrored into a tzmem
++ * (shmbridge) allocation and copied in/out around the SCM call:
++ *   - TA image on LOAD_APP
++ *   - client shared buffer (SET_MEM_PARAM) on SEND_CMD
++ *   - listener shared buffer on REGISTER_LISTENER / RECEIVE_REQ /
++ *     SEND_RESP
++ *   - modfd buffers on SEND_MODFD_CMD (phys patched into cmd copy)
++ *
++ * Listener (incomplete command) flow mirrors the downstream driver:
++ * an SCM call returning INCOMPLETE wakes the registered listener
++ * thread blocked in RECEIVE_REQ; the calling thread sleeps until the
++ * listener issues SEND_RESP, then issues LISTENER_RESPONSE to TZ and
++ * loops while TZ keeps returning INCOMPLETE.
++ *
++ * Stubs (return -EOPNOTSUPP, logged): QTEEC ioctls, key-management
++ * ioctls (CREATE/WIPE/UPDATE_KEY, FBE_CLEAR_KEY, CE pipe info),
++ * SEND_CMD_SERVICE, MDTP, external ELF, partition hash / ES.
++ * PERF_ENABLE/DISABLE and SET_BUS_SCALING are accepted no-ops.
++ */
++#include <linux/cred.h>
++#include <linux/dma-buf.h>
++#include <linux/elf.h>
++#include <linux/file.h>
++#include <linux/firmware.h>
++#include <linux/fs.h>
++#include <linux/list.h>
++#include <linux/miscdevice.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/slab.h>
++#include <linux/uaccess.h>
++#include <linux/wait.h>
++
++#include <linux/firmware/qcom/qcom_scm.h>
++#include <linux/firmware/qcom/qcom_tzmem.h>
++#include <uapi/linux/qseecom.h>
++
++/* declared in drivers/firmware/qcom/qcom_scm.h (internal) */
++struct qcom_tzmem_pool *qcom_scm_get_tzmem_pool(void);
++
++/* TZ syscall owners / services (downstream qseecomi.h) */
++#define TZ_OWNER_SIP		2
++#define TZ_OWNER_TZ_APPS	48
++#define TZ_OWNER_QSEE_OS	50
++#define TZ_SVC_APP_MGR		1
++#define TZ_SVC_LISTENER		2
++#define TZ_SVC_INFO		6
++
++#define TZ_CMD_APP_START	1
++#define TZ_CMD_APP_SHUTDOWN	2
++#define TZ_CMD_APP_LOOKUP	3
++#define TZ_CMD_REG_LISTENER	1
++#define TZ_CMD_REG_LISTENER_SMCINVOKE 6
++#define TZ_CMD_DEREG_LISTENER	2
++#define TZ_CMD_LISTENER_RSP	3
++#define TZ_CMD_APP_SEND		1
++#define TZ_CMD_INFO_VERSION	3
++
++#define QSEOS_SUCCESS		0
++#define QSEOS_INCOMPLETE	1
++#define QSEOS_BLOCKED		2
++#define QSEOS_FAILURE		0xFFFFFFFFU
++
++/* arginfo encoding: nargs in low bits, 2 bits per arg type */
++#define TZ_VAL	0
++#define TZ_RO	1
++#define TZ_RW	2
++#define TZ_ARGS(n, ...) \
++	((n) | TZ_ARGS_TYPES(__VA_ARGS__))
++#define TZ_ARGS_TYPES(a, ...) \
++	(((a) << 4) | TZ_ARGS_TYPES2(__VA_ARGS__))
++#define TZ_ARGS_TYPES2(a, ...) \
++	(((a) << 6) | TZ_ARGS_TYPES3(__VA_ARGS__))
++#define TZ_ARGS_TYPES3(a, ...) \
++	(((a) << 8) | TZ_ARGS_TYPES4(__VA_ARGS__))
++#define TZ_ARGS_TYPES4(a, ...) \
++	(((a) << 10) | TZ_ARGS_TYPES5(__VA_ARGS__))
++#define TZ_ARGS_TYPES5(a) \
++	((a) << 12)
++
++struct qv_listener {
++	struct list_head list;
++	u32 id;
++	u32 sb_size;
++	void *tzbuf;			/* mirror handed to TZ */
++	struct dma_buf *dmabuf;		/* userspace shared buffer */
++	bool req_pending;
++	bool resp_ready;
++	bool abort;
++	wait_queue_head_t rcv_wq;
++};
++
++struct qv_client {
++	u32 app_id;
++	char app_name[MAX_APP_NAME_SIZE];
++	/* client shared buffer mirror */
++	void *sb_tzbuf;
++	u32 sb_size;
++	unsigned long sb_virt;
++	struct dma_buf *sb_dmabuf;
++	/* listener role, if any */
++	u32 listener_id;
++};
++
++static LIST_HEAD(qv_listeners);
++static DEFINE_MUTEX(qv_listeners_lock);
++static DECLARE_WAIT_QUEUE_HEAD(qv_send_resp_wq);
++static bool qv_cmnlib_loaded;
++static bool qv_cmnlib64_loaded;
++static DEFINE_MUTEX(qv_cmnlib_lock);
++
++static int qv_scm(u32 owner, u32 svc, u32 cmd, u32 arginfo,
++		  const u64 *args, u64 *res /* [3] */)
++{
++	return qcom_scm_qseecom_raw_call(owner, svc, cmd, arginfo, args, res);
++}
++
++static void *qv_tzbuf_alloc(size_t size)
++{
++	struct qcom_tzmem_pool *pool = qcom_scm_get_tzmem_pool();
++
++	if (!pool)
++		return NULL;
++	return qcom_tzmem_alloc(pool, size, GFP_KERNEL);
++}
++
++static int qv_dmabuf_read(struct dma_buf *dmabuf, void *dst, size_t len)
++{
++	struct iosys_map map;
++	int ret;
++
++	if (len > dmabuf->size)
++		len = dmabuf->size;
++	ret = dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
++	if (ret)
++		return ret;
++	ret = dma_buf_vmap(dmabuf, &map);
++	if (!ret) {
++		memcpy(dst, map.vaddr, len);
++		dma_buf_vunmap(dmabuf, &map);
++	}
++	dma_buf_end_cpu_access(dmabuf, DMA_FROM_DEVICE);
++	return ret;
++}
++
++static int qv_dmabuf_write(struct dma_buf *dmabuf, const void *src, size_t len)
++{
++	struct iosys_map map;
++	int ret;
++
++	if (len > dmabuf->size)
++		len = dmabuf->size;
++	ret = dma_buf_begin_cpu_access(dmabuf, DMA_TO_DEVICE);
++	if (ret)
++		return ret;
++	ret = dma_buf_vmap(dmabuf, &map);
++	if (!ret) {
++		memcpy(map.vaddr, src, len);
++		dma_buf_vunmap(dmabuf, &map);
++	}
++	dma_buf_end_cpu_access(dmabuf, DMA_TO_DEVICE);
++	return ret;
++}
++
++static struct qv_listener *qv_find_listener(u32 id)
++{
++	struct qv_listener *l;
++
++	list_for_each_entry(l, &qv_listeners, list)
++		if (l->id == id)
++			return l;
++	return NULL;
++}
++
++/*
++ * Drive the listener dance while TZ reports INCOMPLETE. @res is the
++ * SCM response triple, updated in place with each resume call.
++ */
++static int qv_process_incomplete(u64 *res)
++{
++	while (res[0] == QSEOS_INCOMPLETE) {
++		u32 lstnr = (u32)res[2];
++		struct qv_listener *l;
++		u64 args[2];
++		int ret;
++
++		mutex_lock(&qv_listeners_lock);
++		l = qv_find_listener(lstnr);
++		if (!l) {
++			mutex_unlock(&qv_listeners_lock);
++			pr_err("qseecom: listener %u not registered\n", lstnr);
++			args[0] = lstnr;
++			args[1] = QSEOS_FAILURE;
++			qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER,
++			       TZ_CMD_LISTENER_RSP,
++			       TZ_ARGS(2, TZ_VAL, TZ_VAL, 0, 0, 0), args, res);
++			return -ENODEV;
++		}
++		l->resp_ready = false;
++		/* TZ wrote the request into the mirror; hand it to userspace */
++		if (l->dmabuf)
++			qv_dmabuf_write(l->dmabuf, l->tzbuf, l->sb_size);
++		l->req_pending = true;
++		wake_up_interruptible(&l->rcv_wq);
++		mutex_unlock(&qv_listeners_lock);
++
++		ret = wait_event_interruptible(qv_send_resp_wq,
++					       l->resp_ready || l->abort);
++		if (ret || l->abort) {
++			args[0] = lstnr;
++			args[1] = QSEOS_FAILURE;
++			qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER,
++			       TZ_CMD_LISTENER_RSP,
++			       TZ_ARGS(2, TZ_VAL, TZ_VAL, 0, 0, 0), args, res);
++			return ret ? ret : -ENODEV;
++		}
++
++		args[0] = lstnr;
++		args[1] = QSEOS_SUCCESS;
++		ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER,
++			     TZ_CMD_LISTENER_RSP,
++			     TZ_ARGS(2, TZ_VAL, TZ_VAL, 0, 0, 0), args, res);
++		if (ret)
++			return ret;
++	}
++	if (res[0] == QSEOS_BLOCKED) {
++		pr_err("qseecom: BLOCKED_ON_LISTENER (data=%llu) unsupported\n",
++		       res[2]);
++		return -EAGAIN;
++	}
++	if (res[0] != QSEOS_SUCCESS) {
++		pr_err("qseecom: TZ result failure (%llu)\n", res[0]);
++		return -EIO;
++	}
++	return 0;
++}
++
++/* Load cmnlib/cmnlib64 from firmware (mdt + bXX segments), like downstream. */
++static int qv_load_commonlib(const char *name)
++{
++	const struct firmware *fw;
++	char fwname[MAX_APP_NAME_SIZE + 8];
++	void *tzbuf = NULL;
++	u8 *img = NULL;
++	size_t total = 0, off = 0;
++	u32 mdt_len = 0;
++	int i, ret;
++	u64 args[3], res[3];
++
++	snprintf(fwname, sizeof(fwname), "%s.mdt", name);
++	ret = request_firmware(&fw, fwname, NULL);
++	if (ret) {
++		pr_err("qseecom: %s not found (%d)\n", fwname, ret);
++		return ret;
++	}
++	mdt_len = fw->size;
++	total = fw->size;
++	release_firmware(fw);
++
++	for (i = 0; i < 64; i++) {
++		snprintf(fwname, sizeof(fwname), "%s.b%02d", name, i);
++		ret = request_firmware(&fw, fwname, NULL);
++		if (ret)
++			break;
++		total += fw->size;
++		release_firmware(fw);
++	}
++
++	img = kvzalloc(total, GFP_KERNEL);
++	if (!img)
++		return -ENOMEM;
++
++	snprintf(fwname, sizeof(fwname), "%s.mdt", name);
++	ret = request_firmware(&fw, fwname, NULL);
++	if (ret)
++		goto out;
++	memcpy(img + off, fw->data, fw->size);
++	off += fw->size;
++	release_firmware(fw);
++	for (i = 0; i < 64 && off < total; i++) {
++		snprintf(fwname, sizeof(fwname), "%s.b%02d", name, i);
++		ret = request_firmware(&fw, fwname, NULL);
++		if (ret)
++			break;
++		memcpy(img + off, fw->data, min_t(size_t, fw->size, total - off));
++		off += fw->size;
++		release_firmware(fw);
++	}
++
++	tzbuf = qv_tzbuf_alloc(total);
++	if (!tzbuf) {
++		ret = -ENOMEM;
++		goto out;
++	}
++	memcpy(tzbuf, img, total);
++
++	args[0] = mdt_len;
++	args[1] = total;
++	args[2] = qcom_tzmem_to_phys(tzbuf);
++	ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_APP_MGR, TZ_CMD_APP_START,
++		     TZ_ARGS(3, TZ_VAL, TZ_VAL, TZ_VAL, 0, 0), args, res);
++	if (!ret)
++		ret = qv_process_incomplete(res);
++	pr_info("qseecom: load %s (mdt=%u total=%zu) ret=%d result=%llu app_id=%llu\n",
++		name, mdt_len, total, ret, res[0], res[2]);
++out:
++	if (tzbuf)
++		qcom_tzmem_free(tzbuf);
++	kvfree(img);
++	return ret;
++}
++
++static int qv_ensure_commonlib(u32 app_arch)
++{
++	int ret = 0;
++
++	mutex_lock(&qv_cmnlib_lock);
++	if (app_arch == ELFCLASS64 && !qv_cmnlib64_loaded) {
++		ret = qv_load_commonlib("cmnlib64");
++		if (!ret)
++			qv_cmnlib64_loaded = true;
++	} else if (app_arch != ELFCLASS64 && !qv_cmnlib_loaded) {
++		ret = qv_load_commonlib("cmnlib");
++		if (!ret)
++			qv_cmnlib_loaded = true;
++	}
++	mutex_unlock(&qv_cmnlib_lock);
++	return ret;
++}
++
++static int qv_load_app(struct qv_client *c, void __user *argp)
++{
++	struct qseecom_load_img_req req;
++	struct dma_buf *dmabuf = NULL;
++	void *tzbuf = NULL;
++	u32 app_id = 0;
++	u64 args[3], res[3];
++	int ret;
++
++	if (copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++	req.img_name[MAX_APP_NAME_SIZE - 1] = '\0';
++
++	ret = qv_ensure_commonlib(req.app_arch);
++	if (ret)
++		return ret;
++
++	/* Already loaded? */
++	if (!qcom_scm_qseecom_app_get_id(req.img_name, &app_id) && app_id)
++		goto done;
++
++	dmabuf = dma_buf_get(req.ifd_data_fd);
++	if (IS_ERR(dmabuf))
++		return PTR_ERR(dmabuf);
++	if (req.img_len > dmabuf->size || req.mdt_len > req.img_len) {
++		ret = -EINVAL;
++		goto out;
++	}
++	tzbuf = qv_tzbuf_alloc(req.img_len);
++	if (!tzbuf) {
++		ret = -ENOMEM;
++		goto out;
++	}
++	ret = qv_dmabuf_read(dmabuf, tzbuf, req.img_len);
++	if (ret)
++		goto out;
++
++	args[0] = req.mdt_len;
++	args[1] = req.img_len;
++	args[2] = qcom_tzmem_to_phys(tzbuf);
++	ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_APP_MGR, TZ_CMD_APP_START,
++		     TZ_ARGS(3, TZ_VAL, TZ_VAL, TZ_VAL, 0, 0), args, res);
++	if (!ret)
++		ret = qv_process_incomplete(res);
++	pr_info("qseecom: load_app %s arch=%u mdt=%u img=%u ret=%d result=%llu app_id=%llu\n",
++		req.img_name, req.app_arch, req.mdt_len, req.img_len,
++		ret, res[0], res[2]);
++	if (ret)
++		goto out;
++	app_id = (u32)res[2];
++done:
++	c->app_id = app_id;
++	strscpy(c->app_name, !strcmp(req.img_name, "keymaste") ?
++		"keymaster" : req.img_name, sizeof(c->app_name));
++	req.app_id = app_id;
++	if (copy_to_user(argp, &req, sizeof(req)))
++		ret = -EFAULT;
++out:
++	if (tzbuf)
++		qcom_tzmem_free(tzbuf);
++	if (dmabuf)
++		dma_buf_put(dmabuf);
++	return ret;
++}
++
++static int qv_set_mem_param(struct qv_client *c, void __user *argp)
++{
++	struct qseecom_set_sb_mem_param_req req;
++	struct dma_buf *dmabuf;
++	void *tzbuf;
++
++	if (copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++	dmabuf = dma_buf_get(req.ifd_data_fd);
++	if (IS_ERR(dmabuf)) {
++		pr_err("qseecom: set_mem_param dma_buf_get(fd=%d) ret=%ld\n",
++		       req.ifd_data_fd, PTR_ERR(dmabuf));
++		return PTR_ERR(dmabuf);
++	}
++	tzbuf = qv_tzbuf_alloc(req.sb_len);
++	if (!tzbuf) {
++		dma_buf_put(dmabuf);
++		return -ENOMEM;
++	}
++	if (c->sb_tzbuf)
++		qcom_tzmem_free(c->sb_tzbuf);
++	if (c->sb_dmabuf)
++		dma_buf_put(c->sb_dmabuf);
++	c->sb_tzbuf = tzbuf;
++	c->sb_size = req.sb_len;
++	c->sb_virt = (unsigned long)req.virt_sb_base;
++	c->sb_dmabuf = dmabuf;
++	pr_info("qseecom: set_mem_param app=%s sb_len=%u\n",
++		c->app_name, req.sb_len);
++	return 0;
++}
++
++struct qv_modfd {
++	struct dma_buf *dmabuf;
++	void *tzbuf;
++	size_t size;
++};
++
++static int qv_send_cmd(struct qv_client *c, void __user *argp, bool modfd,
++		       bool modfd64)
++{
++	struct qseecom_send_modfd_cmd_req req;
++	struct qv_modfd mods[MAX_ION_FD] = {};
++	unsigned long cmd_off, resp_off;
++	u64 args[5], res[3];
++	int i, ret;
++
++	if (modfd) {
++		if (copy_from_user(&req, argp, sizeof(req)))
++			return -EFAULT;
++	} else {
++		struct qseecom_send_cmd_req r;
++
++		if (copy_from_user(&r, argp, sizeof(r)))
++			return -EFAULT;
++		memset(&req, 0, sizeof(req));
++		req.cmd_req_buf = r.cmd_req_buf;
++		req.cmd_req_len = r.cmd_req_len;
++		req.resp_buf = r.resp_buf;
++		req.resp_len = r.resp_len;
++		for (i = 0; i < MAX_ION_FD; i++)
++			req.ifd_data[i].fd = -1;
++	}
++
++	if (!c->app_id || !c->sb_tzbuf) {
++		pr_err("qseecom: send_cmd without app/sb (app_id=%u)\n",
++		       c->app_id);
++		return -EINVAL;
++	}
++	cmd_off = (unsigned long)req.cmd_req_buf - c->sb_virt;
++	resp_off = (unsigned long)req.resp_buf - c->sb_virt;
++	if (cmd_off + req.cmd_req_len > c->sb_size ||
++	    resp_off + req.resp_len > c->sb_size) {
++		pr_err("qseecom: send_cmd buf outside sb (cmd_off=%lu len=%u resp_off=%lu len=%u sb=%u)\n",
++		       cmd_off, req.cmd_req_len, resp_off, req.resp_len,
++		       c->sb_size);
++		return -EINVAL;
++	}
++
++	/* Sync whole sb mirror from userspace dmabuf, then cmd copy on top */
++	if (c->sb_dmabuf)
++		qv_dmabuf_read(c->sb_dmabuf, c->sb_tzbuf, c->sb_size);
++	if (copy_from_user(c->sb_tzbuf + cmd_off, req.cmd_req_buf,
++			   req.cmd_req_len))
++		return -EFAULT;
++
++	if (modfd) {
++		for (i = 0; i < MAX_ION_FD; i++) {
++			s32 fd = req.ifd_data[i].fd;
++			u32 off = req.ifd_data[i].cmd_buf_offset;
++			phys_addr_t pa;
++
++			if (fd < 0)
++				continue;
++			mods[i].dmabuf = dma_buf_get(fd);
++			if (IS_ERR(mods[i].dmabuf)) {
++				ret = PTR_ERR(mods[i].dmabuf);
++				mods[i].dmabuf = NULL;
++				goto out;
++			}
++			mods[i].size = mods[i].dmabuf->size;
++			mods[i].tzbuf = qv_tzbuf_alloc(mods[i].size);
++			if (!mods[i].tzbuf) {
++				ret = -ENOMEM;
++				goto out;
++			}
++			qv_dmabuf_read(mods[i].dmabuf, mods[i].tzbuf,
++				       mods[i].size);
++			pa = qcom_tzmem_to_phys(mods[i].tzbuf);
++			if (off + (modfd64 ? 8 : 4) <= req.cmd_req_len) {
++				if (modfd64)
++					*(u64 *)(c->sb_tzbuf + cmd_off + off) = pa;
++				else
++					*(u32 *)(c->sb_tzbuf + cmd_off + off) = pa;
++			}
++		}
++	}
++
++	args[0] = c->app_id;
++	args[1] = qcom_tzmem_to_phys(c->sb_tzbuf) + cmd_off;
++	args[2] = req.cmd_req_len;
++	args[3] = qcom_tzmem_to_phys(c->sb_tzbuf) + resp_off;
++	args[4] = req.resp_len;
++	ret = qv_scm(TZ_OWNER_TZ_APPS, 0, TZ_CMD_APP_SEND,
++		     TZ_ARGS(5, TZ_VAL, TZ_RW, TZ_VAL, TZ_RW, TZ_VAL),
++		     args, res);
++	if (!ret)
++		ret = qv_process_incomplete(res);
++	pr_info("qseecom: send_cmd app=%s id=%u cmd_len=%u resp_len=%u modfd=%d ret=%d result=%llu\n",
++		c->app_name, c->app_id, req.cmd_req_len, req.resp_len,
++		modfd, ret, res[0]);
++	if (ret)
++		goto out;
++
++	if (copy_to_user(req.resp_buf, c->sb_tzbuf + resp_off, req.resp_len))
++		ret = -EFAULT;
++	if (c->sb_dmabuf)
++		qv_dmabuf_write(c->sb_dmabuf, c->sb_tzbuf, c->sb_size);
++	for (i = 0; i < MAX_ION_FD; i++)
++		if (mods[i].dmabuf && mods[i].tzbuf)
++			qv_dmabuf_write(mods[i].dmabuf, mods[i].tzbuf,
++					mods[i].size);
++out:
++	for (i = 0; i < MAX_ION_FD; i++) {
++		if (mods[i].tzbuf)
++			qcom_tzmem_free(mods[i].tzbuf);
++		if (mods[i].dmabuf)
++			dma_buf_put(mods[i].dmabuf);
++	}
++	return ret;
++}
++
++static int qv_register_listener(struct qv_client *c, void __user *argp)
++{
++	struct qseecom_register_listener_req req;
++	struct qv_listener *l;
++	u64 args[3], res[3];
++	int ret;
++
++	if (copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	l = kzalloc(sizeof(*l), GFP_KERNEL);
++	if (!l)
++		return -ENOMEM;
++	l->id = req.listener_id;
++	l->sb_size = req.sb_size;
++	init_waitqueue_head(&l->rcv_wq);
++	l->dmabuf = dma_buf_get(req.ifd_data_fd);
++	if (IS_ERR(l->dmabuf)) {
++		ret = PTR_ERR(l->dmabuf);
++		pr_err("qseecom: register_listener id=%u dma_buf_get(fd=%d) ret=%d\n",
++		       req.listener_id, req.ifd_data_fd, ret);
++		kfree(l);
++		return ret;
++	}
++	l->tzbuf = qv_tzbuf_alloc(req.sb_size);
++	if (!l->tzbuf) {
++		pr_err("qseecom: register_listener id=%u tzbuf_alloc(sb=%u) failed\n",
++		       req.listener_id, req.sb_size);
++		dma_buf_put(l->dmabuf);
++		kfree(l);
++		return -ENOMEM;
++	}
++
++	args[0] = req.listener_id;
++	args[1] = qcom_tzmem_to_phys(l->tzbuf);
++	args[2] = req.sb_size;
++	/* downstream tries SMCINVOKE variant first, falls back on EOPNOTSUPP */
++	ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER,
++		     TZ_CMD_REG_LISTENER_SMCINVOKE,
++		     TZ_ARGS(3, TZ_VAL, TZ_RW, TZ_VAL, 0, 0), args, res);
++	if (ret == -EOPNOTSUPP || res[0] == QSEOS_FAILURE)
++		ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER,
++			     TZ_CMD_REG_LISTENER,
++			     TZ_ARGS(3, TZ_VAL, TZ_RW, TZ_VAL, 0, 0), args, res);
++	pr_info("qseecom: register_listener id=%u sb=%u ret=%d result=%llu\n",
++		req.listener_id, req.sb_size, ret, res[0]);
++	if (ret || res[0] != QSEOS_SUCCESS) {
++		qcom_tzmem_free(l->tzbuf);
++		dma_buf_put(l->dmabuf);
++		kfree(l);
++		return ret ? ret : -EIO;
++	}
++
++	mutex_lock(&qv_listeners_lock);
++	list_add_tail(&l->list, &qv_listeners);
++	mutex_unlock(&qv_listeners_lock);
++	c->listener_id = req.listener_id;
++	return 0;
++}
++
++static int qv_unregister_listener(struct qv_client *c)
++{
++	struct qv_listener *l;
++	u64 args[1], res[3];
++
++	if (!c->listener_id)
++		return -EINVAL;
++	args[0] = c->listener_id;
++	qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_LISTENER, TZ_CMD_DEREG_LISTENER,
++	       TZ_ARGS(1, TZ_VAL, 0, 0, 0, 0), args, res);
++
++	mutex_lock(&qv_listeners_lock);
++	l = qv_find_listener(c->listener_id);
++	if (l) {
++		l->abort = true;
++		list_del(&l->list);
++	}
++	mutex_unlock(&qv_listeners_lock);
++	wake_up_interruptible_all(&qv_send_resp_wq);
++	if (l) {
++		wake_up_interruptible(&l->rcv_wq);
++		/* mirror may still be referenced by an in-flight incomplete
++		 * command; leak rather than free under it (listener teardown
++		 * is terminal for qseecomd). */
++	}
++	c->listener_id = 0;
++	return 0;
++}
++
++static int qv_receive_req(struct qv_client *c)
++{
++	struct qv_listener *l;
++	int ret;
++
++	mutex_lock(&qv_listeners_lock);
++	l = qv_find_listener(c->listener_id);
++	mutex_unlock(&qv_listeners_lock);
++	if (!l)
++		return -ENODATA;
++
++	ret = wait_event_interruptible(l->rcv_wq,
++				       l->req_pending || l->abort);
++	if (ret)
++		return ret;
++	if (l->abort)
++		return -ENODEV;
++	l->req_pending = false;
++	return 0;
++}
++
++static int qv_send_resp(struct qv_client *c)
++{
++	struct qv_listener *l;
++
++	mutex_lock(&qv_listeners_lock);
++	l = qv_find_listener(c->listener_id);
++	mutex_unlock(&qv_listeners_lock);
++	if (!l)
++		return -ENODATA;
++	/* userspace wrote response into its dmabuf; sync into mirror */
++	if (l->dmabuf)
++		qv_dmabuf_read(l->dmabuf, l->tzbuf, l->sb_size);
++	l->resp_ready = true;
++	wake_up_interruptible_all(&qv_send_resp_wq);
++	return 0;
++}
++
++static const char *qv_ioctl_name(unsigned int nr)
++{
++	switch (nr) {
++	case 1: return "register_listener";
++	case 2: return "unregister_listener";
++	case 3: return "send_cmd";
++	case 4: return "send_modfd_cmd";
++	case 5: return "receive_req";
++	case 6: return "send_resp";
++	case 7: return "load_app";
++	case 8: return "set_mem_param";
++	case 9: return "unload_app";
++	case 10: return "get_qseos_version";
++	case 11: return "perf_enable";
++	case 12: return "perf_disable";
++	case 13: return "load_external_elf";
++	case 14: return "unload_external_elf";
++	case 15: return "app_loaded_query";
++	case 16: return "send_cmd_service";
++	case 17: return "create_key";
++	case 18: return "wipe_key";
++	case 19: return "save_partition_hash";
++	case 20: return "is_es_activated";
++	case 21: return "send_modfd_resp";
++	case 23: return "set_bus_scaling";
++	case 24: return "update_key_user_info";
++	case 30: return "qteec_open_session";
++	case 31: return "qteec_close_session";
++	case 32: return "qteec_invoke_modfd_cmd";
++	case 33: return "qteec_request_cancellation";
++	case 34: return "mdtp_cipher_dip";
++	case 35: return "send_modfd_cmd_64";
++	case 36: return "send_modfd_resp_64";
++	case 40: return "get_ce_pipe_info";
++	case 41: return "free_ce_pipe_info";
++	case 42: return "query_ce_pipe_info";
++	case 43: return "set_ice_info";
++	case 44: return "fbe_clear_key";
++	default: return "?";
++	}
++}
++
++static long qv_ioctl_inner(struct file *file, unsigned int cmd,
++			   unsigned long arg)
++{
++	struct qv_client *c = file->private_data;
++	void __user *argp = (void __user *)arg;
++	u64 args[1], res[3];
++	int ret;
++
++	switch (cmd) {
++	case QSEECOM_IOCTL_LOAD_APP_REQ:
++		return qv_load_app(c, argp);
++	case QSEECOM_IOCTL_SET_MEM_PARAM_REQ:
++		return qv_set_mem_param(c, argp);
++	case QSEECOM_IOCTL_SEND_CMD_REQ:
++		return qv_send_cmd(c, argp, false, false);
++	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ:
++		return qv_send_cmd(c, argp, true, false);
++	case QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ:
++		return qv_send_cmd(c, argp, true, true);
++	case QSEECOM_IOCTL_REGISTER_LISTENER_REQ:
++		return qv_register_listener(c, argp);
++	case QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ:
++		return qv_unregister_listener(c);
++	case QSEECOM_IOCTL_RECEIVE_REQ:
++		return qv_receive_req(c);
++	case QSEECOM_IOCTL_SEND_RESP_REQ:
++	case QSEECOM_IOCTL_SEND_MODFD_RESP:
++	case QSEECOM_IOCTL_SEND_MODFD_RESP_64:
++		return qv_send_resp(c);
++	case QSEECOM_IOCTL_UNLOAD_APP_REQ:
++		if (!c->app_id)
++			return -EINVAL;
++		args[0] = c->app_id;
++		ret = qv_scm(TZ_OWNER_QSEE_OS, TZ_SVC_APP_MGR,
++			     TZ_CMD_APP_SHUTDOWN,
++			     TZ_ARGS(1, TZ_VAL, 0, 0, 0, 0), args, res);
++		pr_info("qseecom: unload_app %s id=%u ret=%d result=%llu\n",
++			c->app_name, c->app_id, ret, res[0]);
++		c->app_id = 0;
++		return ret;
++	case QSEECOM_IOCTL_APP_LOADED_QUERY_REQ: {
++		struct qseecom_qseos_app_load_query q;
++
++		if (copy_from_user(&q, argp, sizeof(q)))
++			return -EFAULT;
++		q.app_name[MAX_APP_NAME_SIZE - 1] = '\0';
++		q.app_id = 0;
++		ret = qcom_scm_qseecom_app_get_id(q.app_name, &q.app_id);
++		/* v20: exact downstream semantics, proven by dissecting
++		 * stock libQSEEComAPI.so (QSEECom_app_load_query):
++		 * ioctl ret=0 -> lib returns -5 "App is not loaded" and
++		 * __QSEECom_get_handle then loads the TA image from file
++		 * (start_app v1) or via LOAD_APP (v2); ioctl errno
++		 * EEXIST -> lib returns -4, stores app_id/app_arch from
++		 * the query struct and proceeds to SET_MEM_PARAM.
++		 * Any other errno -> -6, handle closed. So: loaded
++		 * must be -EEXIST with app_id/app_arch copied out and
++		 * bound to this client; not loaded must be plain 0. */
++		pr_info_ratelimited("qseecom: app_loaded_query %s ret=%d app_id=%u\n",
++			q.app_name, ret, q.app_id);
++		if (ret == -ENOENT || (!ret && !q.app_id))
++			return 0; /* app not loaded */
++		if (ret)
++			return ret;
++		c->app_id = q.app_id;
++		strscpy(c->app_name, q.app_name, sizeof(c->app_name));
++		q.app_arch = 1; /* 64-bit TA (keymaster/gatekeeper) */
++		if (copy_to_user(argp, &q, sizeof(q)))
++			return -EFAULT;
++		return -EEXIST; /* app already loaded */
++	}
++	case QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ: {
++		struct qseecom_qseos_version_req q;
++
++		args[0] = 10;
++		ret = qv_scm(TZ_OWNER_SIP, TZ_SVC_INFO, TZ_CMD_INFO_VERSION,
++			     TZ_ARGS(1, TZ_VAL, 0, 0, 0, 0), args, res);
++		if (ret)
++			return ret;
++		q.qseos_version = (unsigned int)res[0];
++		pr_info_ratelimited("qseecom: qseos_version=0x%x\n", q.qseos_version);
++		if (copy_to_user(argp, &q, sizeof(q)))
++			return -EFAULT;
++		return 0;
++	}
++	case QSEECOM_IOCTL_PERF_ENABLE_REQ:
++	case QSEECOM_IOCTL_PERF_DISABLE_REQ:
++	case QSEECOM_IOCTL_SET_BUS_SCALING_REQ:
++		return 0; /* no-op stubs */
++	default:
++		pr_err("qseecom: unsupported ioctl 0x%x (nr=%u) from %s\n",
++		       cmd, _IOC_NR(cmd), current->comm);
++		return -EOPNOTSUPP;
++	}
++}
++
++/*
++ * Diagnostic wrapper (v12): every ioctl is logged on exit with
++ * comm/pid/nr/ret so a console video shows exactly where a client
++ * (qseecomd) stops. RECEIVE_REQ blocks, so it also logs on entry:
++ * entry without exit = listener thread alive and waiting.
++ */
++static long qv_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	unsigned int nr = _IOC_NR(cmd);
++	long ret;
++
++	if (nr == 5)
++		pr_info_ratelimited("qseecom: ioctl comm=%s pid=%d nr=%u (%s) enter (blocking)\n",
++			current->comm, current->pid, nr, qv_ioctl_name(nr));
++	ret = qv_ioctl_inner(file, cmd, arg);
++	pr_info_ratelimited("qseecom: ioctl comm=%s pid=%d nr=%u (%s) ret=%ld\n",
++		current->comm, current->pid, nr, qv_ioctl_name(nr), ret);
++	return ret;
++}
++
++static int qv_open(struct inode *inode, struct file *file)
++{
++	struct qv_client *c = kzalloc(sizeof(*c), GFP_KERNEL);
++
++	if (!c) {
++		pr_err("qseecom: open comm=%s pid=%d ret=%d\n",
++		       current->comm, current->pid, -ENOMEM);
++		return -ENOMEM;
++	}
++	file->private_data = c;
++	pr_info_ratelimited("qseecom: open comm=%s pid=%d ret=0\n",
++		current->comm, current->pid);
++	return 0;
++}
++
++static int qv_release(struct inode *inode, struct file *file)
++{
++	struct qv_client *c = file->private_data;
++
++	pr_info_ratelimited("qseecom: release comm=%s pid=%d app=%s app_id=%u listener_id=%u\n",
++		current->comm, current->pid,
++		c->app_name[0] ? c->app_name : "-", c->app_id,
++		c->listener_id);
++	if (c->listener_id)
++		qv_unregister_listener(c);
++	if (c->sb_tzbuf)
++		qcom_tzmem_free(c->sb_tzbuf);
++	if (c->sb_dmabuf)
++		dma_buf_put(c->sb_dmabuf);
++	kfree(c);
++	return 0;
++}
++
++static const struct file_operations qv_fops = {
++	.owner = THIS_MODULE,
++	.open = qv_open,
++	.release = qv_release,
++	.unlocked_ioctl = qv_ioctl,
++	.compat_ioctl = qv_ioctl,
++};
++
++static struct miscdevice qv_misc = {
++	.minor = MISC_DYNAMIC_MINOR,
++	.name = "qseecom",
++	.fops = &qv_fops,
++	.mode = 0660,
++};
++
++static int __init qv_init(void)
++{
++	int ret = misc_register(&qv_misc);
++
++	pr_info("qseecom: vendor /dev/qseecom registered ret=%d\n", ret);
++	return ret;
++}
++module_init(qv_init);
++
++MODULE_DESCRIPTION("Vendor-compatible /dev/qseecom on mainline QSEECOM SCM");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+index ffa864b3e..6f94af7a4 100644
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -2384,6 +2384,41 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+ }
+ EXPORT_SYMBOL_GPL(qcom_scm_qseecom_app_send);
+ 
++/**
++ * qcom_scm_qseecom_raw_call() - Raw QSEECOM SCM call for vendor chardev.
++ * @owner: TZ syscall owner. @svc: service. @cmd: command.
++ * @arginfo: QCOM_SCM_ARGS-style metadata. @args: argument array.
++ * @res: response triple (result, resp_type, data), always filled.
++ *
++ * Unlike app_send(), INCOMPLETE/BLOCKED results are reported to the
++ * caller via @res instead of being collapsed to an error, so the
++ * vendor /dev/qseecom driver can run the listener dance.
++ */
++int qcom_scm_qseecom_raw_call(u32 owner, u32 svc, u32 cmd, u32 arginfo,
++			      const u64 *args, u64 *res)
++{
++	struct qcom_scm_qseecom_resp qres = {};
++	struct qcom_scm_desc desc = {};
++	int i, status;
++
++	desc.owner = owner;
++	desc.svc = svc;
++	desc.cmd = cmd;
++	desc.arginfo = arginfo;
++	for (i = 0; i < MAX_QCOM_SCM_ARGS; i++)
++		desc.args[i] = args ? args[i] : 0;
++
++	mutex_lock(&qcom_scm_qseecom_call_lock);
++	status = __qcom_scm_qseecom_call(&desc, &qres);
++	mutex_unlock(&qcom_scm_qseecom_call_lock);
++
++	res[0] = qres.result;
++	res[1] = qres.resp_type;
++	res[2] = qres.data;
++	return status;
++}
++EXPORT_SYMBOL_GPL(qcom_scm_qseecom_raw_call);
++
+ /*
+  * We do not yet support re-entrant calls via the qseecom interface. To prevent
+  + any potential issues with this, only allow validated machines for now.
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 1b417f97d..eb062e841 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -1067,6 +1067,7 @@ config DRM_PANEL_SAMSUNG_R8Q
+ 	depends on BACKLIGHT_CLASS_DEVICE
+ 	select DRM_DISPLAY_DSC_HELPER
+ 	select DRM_DISPLAY_HELPER
++	select LCD_CLASS_DEVICE
+ 	help
+ 	  Say Y or M here if you want to enable support for all the displays found
+ 	  in the Samsung Galaxy S20 FE 5G (r8q). MIPI DSI command mode with
+diff --git a/drivers/gpu/drm/panel/panel-samsung-r8q.c b/drivers/gpu/drm/panel/panel-samsung-r8q.c
+index 92627c77b..7e1535d8b 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-r8q.c
++++ b/drivers/gpu/drm/panel/panel-samsung-r8q.c
+@@ -22,10 +22,12 @@
+ #include <linux/backlight.h>
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/lcd.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/regulator/consumer.h>
++#include <linux/string.h>
+ 
+ #include <video/mipi_display.h>
+ 
+@@ -38,8 +40,22 @@
+ #include <drm/drm_panel.h>
+ #include <drm/drm_probe_helper.h>
+ 
++#include "s6e3fc3_hbm_tables.h"
++
+ #define S6E3FC3_MAX_BRIGHTNESS	1023
+ 
++/*
++ * Samsung brightness scale (4.19 vendor driver): bl_level 0-255 is the
++ * normal range, 256-486 is HBM. The candela maps in s6e3fc3_hbm_tables.h
++ * translate a bl_level into the 10-bit WRDISBV value (DCS 0x51) and the
++ * AOR index. The backlight device of this driver keeps the raw 0-1023
++ * DCS scale; mask_brightness is written in the Samsung 0-486 scale.
++ * FOD HBM port by Hirumisu.
++ */
++#define S6E3FC3_SAMSUNG_BL_MAX		486
++#define S6E3FC3_SAMSUNG_HBM_MIN		256
++#define S6E3FC3_HBM_TEMPERATURE		0x14
++
+ enum r8q_panel_variant {
+ 	R8Q_PANEL_S6E3FC3,
+ 	R8Q_PANEL_EA8079B,
+@@ -75,6 +91,17 @@ struct s6e3fc3 {
+ 	unsigned int refresh_rate;
+ 	struct mutex bl_lock;
+ 	bool enabled;
++	bool prepared;
++
++	/* Optical fingerprint (Goodix GW9558) HBM state (Hirumisu). */
++	bool support_optical_fingerprint;
++	struct lcd_device *lcd;
++	struct mutex hbm_lock;
++	bool finger_mask;
++	int finger_mask_bl_level;
++	bool finger_mask_updated;
++	bool hbm_on;
++	int backup_bl_level;
+ };
+ 
+ static inline struct s6e3fc3 *to_panel_r8q(struct drm_panel *panel)
+@@ -89,6 +116,367 @@ static inline struct s6e3fc3 *to_panel_r8q(struct drm_panel *panel)
+ #define s6e3fc3_key_lvl3_on(ctx)  mipi_dsi_dcs_write_seq_multi(ctx, 0xfc, 0x5a, 0x5a)
+ #define s6e3fc3_key_lvl3_off(ctx) mipi_dsi_dcs_write_seq_multi(ctx, 0xfc, 0xa5, 0xa5)
+ 
++/*
++ * Optical fingerprint HBM — ported from Samsung 4.19
++ * (techpack/display/msm/samsung, S6E3FC3_AMS646YD01).
++ *
++ * 4.19 flow (ss_brightness_dcs + ss_finger_hbm_store, is_aosp branch):
++ * userspace writes /sys/class/lcd/panel/mask_brightness. A value > 0
++ * turns the finger mask on with that value as the HBM brightness level
++ * (Samsung 0-486 scale); 0 turns it off. While the mask is on, the
++ * panel runs the gamma-mode2 HBM command set with ACL off, and normal
++ * brightness updates are held: their level is saved as backup and
++ * restored on mask off. Turning the mask off re-sends the gamma-mode2
++ * normal set and restores the vendor ACL state.
++ *
++ * Adaptations for this driver (documented, not hidden):
++ * - The 4.19 trigger is the DRM connector property
++ *   CONNECTOR_PROP_FINGERPRINT_MASK, read in sde_connector_pre_kickoff.
++ *   The msm-drm mainline driver has no such property, so the trigger
++ *   here is option (b) from AUDITORIA.md §2c.1: the mask_brightness
++ *   store itself toggles the mask and applies the command sets.
++ * - The 4.19 waits for the TE GPIO after the HBM set
++ *   (panel_hbm_entry_delay=0, panel_hbm_entry_after_te=60). This
++ *   driver has no TE wait, so a 60 us delay is used instead.
++ * - The 4.19 sends the gamma sets for the detected panel revision
++ *   ('I' is the default for unknown revisions). This driver does not
++ *   read the panel revision, so the revI sets are used.
++ * - The gamma sets below are S6E3FC3-only. If the detected variant is
++ *   a Magna panel (EA8079B/EA8076A), the mask state is still tracked
++ *   and reported, but no gamma commands are sent; those panels need
++ *   their own vendor sets (future work).
++ * - The normal brightness path of this driver is untouched: it keeps
++ *   writing raw DCS 0x51 (0-1023). Only the HBM on/off transitions
++ *   go through the candela maps.
++ */
++/*
++ * mipi_dsi_dcs_write_seq_multi() only accepts compile-time constant
++ * payloads (it builds a static array). The HBM gamma sets carry
++ * runtime values (WRDISBV, AOR), so they go through a stack buffer
++ * and mipi_dsi_dcs_write_buffer_multi() instead.
++ */
++static void s6e3fc3_dcs_write(struct mipi_dsi_multi_context *dsi_ctx,
++			      u8 cmd, const u8 *data, size_t len)
++{
++	u8 buf[20];
++
++	buf[0] = cmd;
++	memcpy(buf + 1, data, len);
++	mipi_dsi_dcs_write_buffer_multi(dsi_ctx, buf, len + 1);
++}
++
++static void s6e3fc3_candela_lookup(int bl_level, bool hbm,
++				   u16 *gm2_wrdisbv, int *cd_idx)
++{
++	int idx;
++
++	bl_level = clamp(bl_level, 0, S6E3FC3_SAMSUNG_BL_MAX);
++	if (hbm) {
++		idx = clamp(bl_level - S6E3FC3_SAMSUNG_HBM_MIN, 0,
++			    (int)ARRAY_SIZE(s6e3fc3_candela_hbm) - 1);
++		*gm2_wrdisbv = s6e3fc3_candela_hbm[idx].gm2_wrdisbv;
++		*cd_idx = idx;
++	} else {
++		idx = clamp(bl_level, 0,
++			    (int)ARRAY_SIZE(s6e3fc3_candela_normal) - 1);
++		*gm2_wrdisbv = s6e3fc3_candela_normal[idx].gm2_wrdisbv;
++		*cd_idx = idx;
++	}
++}
++
++static bool s6e3fc3_is_120hz(struct s6e3fc3 *ctx)
++{
++	return ctx->refresh_rate != 60;
++}
++
++/* TX_SMOOTH_DIMMING_OFF (vendor dtsi). Sent on Normal -> HBM transition;
++ * the 0x53 write carries a 17 ms @120 Hz / 34 ms @60 Hz post-wait. */
++static void s6e3fc3_send_smooth_dimming_off(struct s6e3fc3 *ctx,
++					    struct mipi_dsi_multi_context *dsi_ctx)
++{
++	s6e3fc3_key_lvl2_on(dsi_ctx);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x91, 0x63);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0x20);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x20);
++	mipi_dsi_msleep(dsi_ctx, s6e3fc3_is_120hz(ctx) ? 17 : 34);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x0f);
++	s6e3fc3_key_lvl2_off(dsi_ctx);
++}
++
++/* TX_ACL_OFF: DCS 0x55 = 0x00. */
++static void s6e3fc3_send_acl_off(struct mipi_dsi_multi_context *dsi_ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x55, 0x00);
++}
++
++/*
++ * TX_ACL_ON (vendor dtsi): ACL config table + DCS 0x55 = 0x03
++ * (normal ACL 15%). Restores the vendor ACL state on mask off.
++ */
++static void s6e3fc3_send_acl_on(struct mipi_dsi_multi_context *dsi_ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x03, 0xb3, 0x65);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x65,
++				     0x55, 0x00, 0xb0, 0x51, 0x66, 0x98, 0x15,
++				     0x55, 0x55, 0x55, 0x08, 0xf1, 0xc6, 0x48,
++				     0x40, 0x00, 0x20, 0x10, 0x09);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x55, 0x03);
++}
++
++/*
++ * TX_GAMMA_MODE2_HBM revI (vendor dtsi), with runtime values:
++ * WRDISBV (0x51) = gm2_wrdisbv, temperature (0xB5) = 20 °C,
++ * AOR (0x63) = hbm_aor_manual[cd_idx]. The 0xB5 write carries an
++ * 8 ms @120 Hz / 6 ms @60 Hz post-wait when finger_mask_updated.
++ */
++static void s6e3fc3_send_gamma_hbm(struct s6e3fc3 *ctx,
++				   struct mipi_dsi_multi_context *dsi_ctx,
++				   u16 gm2_wrdisbv,
++				   const struct s6e3fc3_aor *aor)
++{
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x91, 0x63);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0x20);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02, 0x03, 0x63);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0xf1, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0xe0);
++	{
++		u8 wrdisbv[2] = { gm2_wrdisbv >> 8, gm2_wrdisbv & 0xff };
++		u8 aor_bytes[3] = { aor->b119, aor->b120, aor->b121 };
++
++		s6e3fc3_dcs_write(dsi_ctx, 0x51, wrdisbv, ARRAY_SIZE(wrdisbv));
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb5,
++					     S6E3FC3_HBM_TEMPERATURE);
++		mipi_dsi_msleep(dsi_ctx, s6e3fc3_is_120hz(ctx) ? 8 : 6);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02, 0x03, 0x63);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0xf0, 0x07);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x76, 0x63);
++		s6e3fc3_dcs_write(dsi_ctx, 0x63, aor_bytes, ARRAY_SIZE(aor_bytes));
++	}
++}
++
++/*
++ * TX_GAMMA_MODE2_NORMAL revI, finger_mask_updated variant: the 0x63
++ * byte after B0 00 91 63 is 0x20 (sustain) and the 0x53 byte is 0x20
++ * (smooth transition held). A 9 ms @120 Hz / 17 ms @60 Hz delay
++ * precedes the set because the previous HBM set ended with
++ * last_command set (4.19: ss_brightness_gamma_mode2_normal, revI).
++ */
++static void s6e3fc3_send_gamma_normal(struct s6e3fc3 *ctx,
++				      struct mipi_dsi_multi_context *dsi_ctx,
++				      u16 gm2_wrdisbv,
++				      const struct s6e3fc3_aor *aor)
++{
++	mipi_dsi_msleep(dsi_ctx, s6e3fc3_is_120hz(ctx) ? 9 : 17);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x91, 0x63);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0x20);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02, 0x03, 0x63);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0xf1, 0x07);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x20);
++	{
++		u8 wrdisbv[2] = { gm2_wrdisbv >> 8, gm2_wrdisbv & 0xff };
++		u8 aor_bytes[3] = { aor->b119, aor->b120, aor->b121 };
++
++		s6e3fc3_dcs_write(dsi_ctx, 0x51, wrdisbv, ARRAY_SIZE(wrdisbv));
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb5,
++					     S6E3FC3_HBM_TEMPERATURE);
++		mipi_dsi_msleep(dsi_ctx, s6e3fc3_is_120hz(ctx) ? 8 : 6);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02, 0x03, 0x63);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0xf0, 0x00);
++		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x76, 0x63);
++		s6e3fc3_dcs_write(dsi_ctx, 0x63, aor_bytes, ARRAY_SIZE(aor_bytes));
++	}
++}
++
++/* BACKLIGHT_FINGERMASK_ON (4.19: ss_brightness_dcs). Called with
++ * hbm_lock held. */
++static int s6e3fc3_fingermask_on(struct s6e3fc3 *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++	u16 gm2_wrdisbv;
++	int cd_idx;
++
++	if (!ctx->prepared)
++		return 0;
++
++	if (ctx->variant != R8Q_PANEL_S6E3FC3) {
++		dev_warn(&ctx->dsi->dev,
++			 "finger mask HBM gamma is S6E3FC3-only; panel variant %d runs without it\n",
++			 ctx->variant);
++		ctx->hbm_on = true;
++		return 0;
++	}
++
++	/* backup current brightness (raw backlight scale) */
++	ctx->backup_bl_level = ctx->bl ? backlight_get_brightness(ctx->bl) : 0;
++
++	s6e3fc3_candela_lookup(ctx->finger_mask_bl_level, true,
++			       &gm2_wrdisbv, &cd_idx);
++
++	/* Normal -> HBM: smooth dimming off first, then ACL off, then
++	 * the HBM gamma set. */
++	s6e3fc3_send_smooth_dimming_off(ctx, &dsi_ctx);
++	s6e3fc3_send_acl_off(&dsi_ctx);
++	s6e3fc3_send_gamma_hbm(ctx, &dsi_ctx, gm2_wrdisbv,
++			       &s6e3fc3_aor_hbm[cd_idx]);
++
++	if (dsi_ctx.accum_err) {
++		dev_err(&ctx->dsi->dev,
++			"failed to send finger mask HBM cmds: %d\n",
++			dsi_ctx.accum_err);
++		return dsi_ctx.accum_err;
++	}
++
++	/* 4.19 waits for TE after the HBM set (entry_delay=0,
++	 * entry_after_te=60); no TE wait exists here, so a 60 us delay
++	 * is used instead. */
++	usleep_range(60, 61);
++
++	ctx->hbm_on = true;
++	dev_info(&ctx->dsi->dev,
++		 "finger mask HBM on: level %d (cd_idx %d, wrdisbv %u)\n",
++		 ctx->finger_mask_bl_level, cd_idx, gm2_wrdisbv);
++	return 0;
++}
++
++/* BACKLIGHT_FINGERMASK_OFF (4.19: ss_brightness_dcs). Called with
++ * hbm_lock held. */
++static int s6e3fc3_fingermask_off(struct s6e3fc3 *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++	u16 gm2_wrdisbv;
++	int cd_idx, samsung_level;
++
++	if (!ctx->hbm_on)
++		return 0;
++
++	if (ctx->variant == R8Q_PANEL_S6E3FC3) {
++		/*
++		 * Restore the pre-mask brightness through the Samsung
++		 * scale for the gamma lookup, then re-send the normal
++		 * gamma set and restore the vendor ACL state.
++		 */
++		samsung_level = ctx->backup_bl_level * S6E3FC3_SAMSUNG_BL_MAX /
++				S6E3FC3_MAX_BRIGHTNESS;
++		s6e3fc3_candela_lookup(samsung_level, false,
++				       &gm2_wrdisbv, &cd_idx);
++
++		s6e3fc3_send_gamma_normal(ctx, &dsi_ctx, gm2_wrdisbv,
++					  &s6e3fc3_aor_normal[cd_idx]);
++		if (acl_enable)
++			s6e3fc3_send_acl_on(&dsi_ctx);
++
++		if (dsi_ctx.accum_err) {
++			dev_err(&ctx->dsi->dev,
++				"failed to send finger mask off cmds: %d\n",
++				dsi_ctx.accum_err);
++			return dsi_ctx.accum_err;
++		}
++	}
++
++	/*
++	 * Restore the exact brightness the backlight device tracks.
++	 * The normal gamma set already wrote WRDISBV for the restored
++	 * level; this write puts the panel back on the raw backlight
++	 * value, which is what normal operation of this driver uses.
++	 */
++	if (ctx->bl)
++		mipi_dsi_dcs_set_display_brightness_large(ctx->dsi,
++							  ctx->backup_bl_level);
++
++	ctx->hbm_on = false;
++	dev_info(&ctx->dsi->dev,
++		 "finger mask HBM off: restored brightness %d\n",
++		 ctx->backup_bl_level);
++	return 0;
++}
++
++/* Applies the requested mask state. Called with hbm_lock held. When
++ * the panel is off this is a no-op (the state is applied at the next
++ * prepare instead) and finger_mask_updated stays set. */
++static int s6e3fc3_fingermask_apply(struct s6e3fc3 *ctx, bool on)
++{
++	int ret = 0;
++
++	if (!ctx->support_optical_fingerprint)
++		return 0;
++
++	if (!ctx->prepared)
++		return 0;
++
++	if (on)
++		ret = s6e3fc3_fingermask_on(ctx);
++	else
++		ret = s6e3fc3_fingermask_off(ctx);
++
++	/* 4.19 clears finger_mask_updated in ss_brightness_dcs after the
++	 * sysfs_notify. */
++	if (ctx->finger_mask_updated) {
++		sysfs_notify(&ctx->lcd->dev.kobj, NULL,
++			     "actual_mask_brightness");
++		ctx->finger_mask_updated = false;
++	}
++	return ret;
++}
++
++/* /sys/class/lcd/panel/mask_brightness (write). Option (b) from
++ * AUDITORIA.md §2c.1: the store toggles the mask unconditionally,
++ * like the is_aosp branch of ss_finger_hbm_store. */
++static ssize_t s6e3fc3_mask_brightness_store(struct device *dev,
++					     struct device_attribute *attr,
++					     const char *buf, size_t count)
++{
++	struct s6e3fc3 *ctx = dev_get_drvdata(dev);
++	int value, ret;
++
++	ret = kstrtoint(buf, 10, &value);
++	if (ret)
++		return ret;
++
++	mutex_lock(&ctx->hbm_lock);
++	if (!ctx->finger_mask) {
++		if (value > 0) {
++			dev_info(dev, "mask_bl_level value: %d\n", value);
++			ctx->finger_mask_bl_level =
++				clamp(value, 0, S6E3FC3_SAMSUNG_BL_MAX);
++			ctx->finger_mask = true;
++			ctx->finger_mask_updated = true;
++			s6e3fc3_fingermask_apply(ctx, true);
++		} else {
++			dev_info(dev, "mask already disabled\n");
++		}
++	} else {
++		if (value <= 0) {
++			dev_info(dev, "mask_bl_level value: %d\n", value);
++			ctx->finger_mask_bl_level = 0;
++			ctx->finger_mask = false;
++			ctx->finger_mask_updated = true;
++			s6e3fc3_fingermask_apply(ctx, false);
++		} else {
++			dev_info(dev, "mask already enabled\n");
++		}
++	}
++	mutex_unlock(&ctx->hbm_lock);
++
++	return count;
++}
++
++/* /sys/class/lcd/panel/actual_mask_brightness (read). */
++static ssize_t s6e3fc3_actual_mask_brightness_show(struct device *dev,
++						   struct device_attribute *attr,
++						   char *buf)
++{
++	struct s6e3fc3 *ctx = dev_get_drvdata(dev);
++
++	if (ctx->finger_mask)
++		return sysfs_emit(buf, "%d\n", ctx->finger_mask_bl_level);
++	return sysfs_emit(buf, "%d\n", 0);
++}
++
++static DEVICE_ATTR(mask_brightness, 0200, NULL,
++		    s6e3fc3_mask_brightness_store);
++static DEVICE_ATTR(actual_mask_brightness, 0444,
++		    s6e3fc3_actual_mask_brightness_show, NULL);
++
+ /* Picture parameter set exactly as the bootloader sends it (vendor DT). */
+ static const u8 s6e3fc3_vendor_pps[] = {
+ 	0x11, 0x00, 0x00, 0x89, 0x30, 0x80, 0x09, 0x60, 0x04, 0x38, 0x00, 0x28,
+@@ -497,6 +885,11 @@ static int panel_r8q_prepare(struct drm_panel *panel)
+ 		return ret;
+ 	}
+ 
++	mutex_lock(&ctx->hbm_lock);
++	ctx->prepared = true;
++	if (ctx->finger_mask && !ctx->hbm_on)
++		s6e3fc3_fingermask_apply(ctx, true);
++	mutex_unlock(&ctx->hbm_lock);
+ 	return 0;
+ }
+ 
+@@ -552,6 +945,10 @@ static int panel_r8q_unprepare(struct drm_panel *panel)
+ 
+ 	guard(mutex)(&ctx->bl_lock);
+ 	ctx->enabled = false;
++	mutex_lock(&ctx->hbm_lock);
++	ctx->prepared = false;
++	ctx->hbm_on = false;
++	mutex_unlock(&ctx->hbm_lock);
+ 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+ 	regulator_disable(ctx->vdd3);
+ 
+@@ -683,6 +1080,15 @@ static int panel_r8q_bl_update_status(struct backlight_device *bl)
+ 	if (!ctx->enabled)
+ 		return 0;
+ 
++	/* While finger mask HBM is on, hold normal updates as backup. */
++	mutex_lock(&ctx->hbm_lock);
++	if (ctx->hbm_on) {
++		ctx->backup_bl_level = backlight_get_brightness(bl);
++		mutex_unlock(&ctx->hbm_lock);
++		return 0;
++	}
++	mutex_unlock(&ctx->hbm_lock);
++
+ 	brightness = backlight_get_brightness(bl);
+ 	ret = mipi_dsi_dcs_set_display_brightness_large(ctx->dsi, brightness);
+ 	if (brightness && (ret == -ETIMEDOUT || ret == -EIO || ret == -EAGAIN)) {
+@@ -743,6 +1149,27 @@ static int panel_r8q_probe(struct mipi_dsi_device *dsi)
+ 	ctx->panel.prepare_prev_first = true;
+ 
+ 	mutex_init(&ctx->bl_lock);
++	ctx->support_optical_fingerprint =
++		of_property_read_bool(dev->of_node,
++				      "samsung,support-optical-fingerprint");
++	mutex_init(&ctx->hbm_lock);
++	if (ctx->support_optical_fingerprint) {
++		ctx->lcd = devm_lcd_device_register(dev, "panel", dev, ctx,
++						    NULL);
++		if (IS_ERR(ctx->lcd))
++			return dev_err_probe(dev, PTR_ERR(ctx->lcd),
++					     "failed to register lcd device\n");
++		ret = device_create_file(&ctx->lcd->dev,
++					 &dev_attr_mask_brightness);
++		if (ret)
++			return dev_err_probe(dev, ret,
++					     "failed to create mask_brightness sysfs\n");
++		ret = device_create_file(&ctx->lcd->dev,
++					 &dev_attr_actual_mask_brightness);
++		if (ret)
++			return dev_err_probe(dev, ret,
++					     "failed to create actual_mask_brightness sysfs\n");
++	}
+ 	ctx->bl = devm_backlight_device_register(dev, dev_name(dev), dev, ctx,
+ 						 &s6e3fc3_bl_ops, &props);
+ 	if (IS_ERR(ctx->bl))
+diff --git a/drivers/gpu/drm/panel/s6e3fc3_hbm_tables.h b/drivers/gpu/drm/panel/s6e3fc3_hbm_tables.h
+new file mode 100644
+index 000000000..171752e16
+--- /dev/null
++++ b/drivers/gpu/drm/panel/s6e3fc3_hbm_tables.h
+@@ -0,0 +1,1004 @@
++/* Auto-generated from Samsung 4.19 vendor sources (techpack/display/msm/samsung):
++ * - samsung,candela_map_table_revA and samsung,hbm_candela_map_table_revI from
++ *   S6E3FC3_AMS646YD01/dsi_panel_S6E3FC3_AMS646YD01_fhd_octa_cmd.dtsi
++ * - normal_aor_manual[] / hbm_aor_manual[] from
++ *   S6E3FC3_AMS646YD01/ss_dsi_panel_S6E3FC3_AMS646YD01.h
++ * bl_level scale is the Samsung 0-486 scale (0-255 normal, 256-486 HBM).
++ * gm2_wrdisbv is the 10-bit value written to DCS 0x51 (WRDISBV).
++ */
++
++struct s6e3fc3_candela_entry {
++	u16 gm2_wrdisbv;
++	u16 cd;
++};
++
++/* Normal gamma: indexed by bl_level 0-255 (row idx == bl_level). */
++static const struct s6e3fc3_candela_entry s6e3fc3_candela_normal[256] = {
++	{ 2, 2 },	/* bl_level 0 */
++	{ 2, 2 },	/* bl_level 1 */
++	{ 5, 3 },	/* bl_level 2 */
++	{ 5, 3 },	/* bl_level 3 */
++	{ 8, 4 },	/* bl_level 4 */
++	{ 8, 4 },	/* bl_level 5 */
++	{ 11, 6 },	/* bl_level 6 */
++	{ 11, 6 },	/* bl_level 7 */
++	{ 14, 7 },	/* bl_level 8 */
++	{ 14, 7 },	/* bl_level 9 */
++	{ 17, 8 },	/* bl_level 10 */
++	{ 20, 9 },	/* bl_level 11 */
++	{ 24, 11 },	/* bl_level 12 */
++	{ 24, 11 },	/* bl_level 13 */
++	{ 27, 12 },	/* bl_level 14 */
++	{ 29, 13 },	/* bl_level 15 */
++	{ 31, 14 },	/* bl_level 16 */
++	{ 34, 15 },	/* bl_level 17 */
++	{ 36, 16 },	/* bl_level 18 */
++	{ 39, 17 },	/* bl_level 19 */
++	{ 41, 18 },	/* bl_level 20 */
++	{ 44, 19 },	/* bl_level 21 */
++	{ 46, 20 },	/* bl_level 22 */
++	{ 49, 21 },	/* bl_level 23 */
++	{ 52, 22 },	/* bl_level 24 */
++	{ 54, 23 },	/* bl_level 25 */
++	{ 57, 24 },	/* bl_level 26 */
++	{ 60, 25 },	/* bl_level 27 */
++	{ 63, 26 },	/* bl_level 28 */
++	{ 66, 27 },	/* bl_level 29 */
++	{ 68, 28 },	/* bl_level 30 */
++	{ 71, 29 },	/* bl_level 31 */
++	{ 74, 31 },	/* bl_level 32 */
++	{ 77, 32 },	/* bl_level 33 */
++	{ 80, 33 },	/* bl_level 34 */
++	{ 83, 34 },	/* bl_level 35 */
++	{ 86, 35 },	/* bl_level 36 */
++	{ 89, 37 },	/* bl_level 37 */
++	{ 92, 38 },	/* bl_level 38 */
++	{ 95, 39 },	/* bl_level 39 */
++	{ 98, 40 },	/* bl_level 40 */
++	{ 102, 42 },	/* bl_level 41 */
++	{ 105, 43 },	/* bl_level 42 */
++	{ 108, 44 },	/* bl_level 43 */
++	{ 111, 45 },	/* bl_level 44 */
++	{ 114, 47 },	/* bl_level 45 */
++	{ 118, 48 },	/* bl_level 46 */
++	{ 121, 49 },	/* bl_level 47 */
++	{ 124, 51 },	/* bl_level 48 */
++	{ 128, 52 },	/* bl_level 49 */
++	{ 131, 53 },	/* bl_level 50 */
++	{ 134, 55 },	/* bl_level 51 */
++	{ 138, 56 },	/* bl_level 52 */
++	{ 141, 57 },	/* bl_level 53 */
++	{ 145, 59 },	/* bl_level 54 */
++	{ 148, 60 },	/* bl_level 55 */
++	{ 151, 61 },	/* bl_level 56 */
++	{ 155, 63 },	/* bl_level 57 */
++	{ 158, 64 },	/* bl_level 58 */
++	{ 162, 65 },	/* bl_level 59 */
++	{ 165, 67 },	/* bl_level 60 */
++	{ 169, 68 },	/* bl_level 61 */
++	{ 173, 70 },	/* bl_level 62 */
++	{ 176, 71 },	/* bl_level 63 */
++	{ 180, 73 },	/* bl_level 64 */
++	{ 183, 74 },	/* bl_level 65 */
++	{ 187, 75 },	/* bl_level 66 */
++	{ 191, 77 },	/* bl_level 67 */
++	{ 194, 78 },	/* bl_level 68 */
++	{ 198, 80 },	/* bl_level 69 */
++	{ 202, 81 },	/* bl_level 70 */
++	{ 205, 83 },	/* bl_level 71 */
++	{ 209, 84 },	/* bl_level 72 */
++	{ 213, 86 },	/* bl_level 73 */
++	{ 217, 87 },	/* bl_level 74 */
++	{ 220, 89 },	/* bl_level 75 */
++	{ 224, 90 },	/* bl_level 76 */
++	{ 228, 92 },	/* bl_level 77 */
++	{ 232, 93 },	/* bl_level 78 */
++	{ 236, 95 },	/* bl_level 79 */
++	{ 240, 96 },	/* bl_level 80 */
++	{ 243, 98 },	/* bl_level 81 */
++	{ 247, 99 },	/* bl_level 82 */
++	{ 251, 101 },	/* bl_level 83 */
++	{ 255, 102 },	/* bl_level 84 */
++	{ 259, 104 },	/* bl_level 85 */
++	{ 263, 106 },	/* bl_level 86 */
++	{ 267, 107 },	/* bl_level 87 */
++	{ 271, 109 },	/* bl_level 88 */
++	{ 275, 110 },	/* bl_level 89 */
++	{ 279, 112 },	/* bl_level 90 */
++	{ 283, 113 },	/* bl_level 91 */
++	{ 287, 115 },	/* bl_level 92 */
++	{ 291, 117 },	/* bl_level 93 */
++	{ 295, 118 },	/* bl_level 94 */
++	{ 299, 120 },	/* bl_level 95 */
++	{ 303, 122 },	/* bl_level 96 */
++	{ 307, 123 },	/* bl_level 97 */
++	{ 311, 125 },	/* bl_level 98 */
++	{ 315, 126 },	/* bl_level 99 */
++	{ 319, 128 },	/* bl_level 100 */
++	{ 324, 130 },	/* bl_level 101 */
++	{ 328, 131 },	/* bl_level 102 */
++	{ 332, 133 },	/* bl_level 103 */
++	{ 336, 135 },	/* bl_level 104 */
++	{ 340, 136 },	/* bl_level 105 */
++	{ 344, 138 },	/* bl_level 106 */
++	{ 349, 140 },	/* bl_level 107 */
++	{ 353, 141 },	/* bl_level 108 */
++	{ 357, 143 },	/* bl_level 109 */
++	{ 361, 145 },	/* bl_level 110 */
++	{ 366, 146 },	/* bl_level 111 */
++	{ 370, 148 },	/* bl_level 112 */
++	{ 374, 150 },	/* bl_level 113 */
++	{ 378, 151 },	/* bl_level 114 */
++	{ 383, 153 },	/* bl_level 115 */
++	{ 387, 155 },	/* bl_level 116 */
++	{ 391, 157 },	/* bl_level 117 */
++	{ 396, 158 },	/* bl_level 118 */
++	{ 400, 160 },	/* bl_level 119 */
++	{ 404, 162 },	/* bl_level 120 */
++	{ 409, 163 },	/* bl_level 121 */
++	{ 413, 165 },	/* bl_level 122 */
++	{ 418, 167 },	/* bl_level 123 */
++	{ 422, 169 },	/* bl_level 124 */
++	{ 426, 170 },	/* bl_level 125 */
++	{ 431, 172 },	/* bl_level 126 */
++	{ 435, 174 },	/* bl_level 127 */
++	{ 440, 176 },	/* bl_level 128 */
++	{ 444, 177 },	/* bl_level 129 */
++	{ 449, 179 },	/* bl_level 130 */
++	{ 453, 181 },	/* bl_level 131 */
++	{ 457, 183 },	/* bl_level 132 */
++	{ 462, 185 },	/* bl_level 133 */
++	{ 466, 186 },	/* bl_level 134 */
++	{ 470, 188 },	/* bl_level 135 */
++	{ 475, 190 },	/* bl_level 136 */
++	{ 479, 192 },	/* bl_level 137 */
++	{ 483, 194 },	/* bl_level 138 */
++	{ 487, 195 },	/* bl_level 139 */
++	{ 492, 197 },	/* bl_level 140 */
++	{ 496, 199 },	/* bl_level 141 */
++	{ 500, 201 },	/* bl_level 142 */
++	{ 505, 203 },	/* bl_level 143 */
++	{ 509, 204 },	/* bl_level 144 */
++	{ 513, 206 },	/* bl_level 145 */
++	{ 518, 208 },	/* bl_level 146 */
++	{ 522, 210 },	/* bl_level 147 */
++	{ 527, 212 },	/* bl_level 148 */
++	{ 531, 214 },	/* bl_level 149 */
++	{ 535, 215 },	/* bl_level 150 */
++	{ 540, 217 },	/* bl_level 151 */
++	{ 544, 219 },	/* bl_level 152 */
++	{ 549, 221 },	/* bl_level 153 */
++	{ 553, 223 },	/* bl_level 154 */
++	{ 558, 225 },	/* bl_level 155 */
++	{ 562, 227 },	/* bl_level 156 */
++	{ 566, 229 },	/* bl_level 157 */
++	{ 571, 230 },	/* bl_level 158 */
++	{ 575, 232 },	/* bl_level 159 */
++	{ 580, 234 },	/* bl_level 160 */
++	{ 584, 236 },	/* bl_level 161 */
++	{ 589, 238 },	/* bl_level 162 */
++	{ 593, 240 },	/* bl_level 163 */
++	{ 598, 242 },	/* bl_level 164 */
++	{ 603, 244 },	/* bl_level 165 */
++	{ 607, 246 },	/* bl_level 166 */
++	{ 612, 247 },	/* bl_level 167 */
++	{ 616, 249 },	/* bl_level 168 */
++	{ 621, 251 },	/* bl_level 169 */
++	{ 625, 253 },	/* bl_level 170 */
++	{ 630, 255 },	/* bl_level 171 */
++	{ 635, 257 },	/* bl_level 172 */
++	{ 639, 259 },	/* bl_level 173 */
++	{ 644, 261 },	/* bl_level 174 */
++	{ 648, 263 },	/* bl_level 175 */
++	{ 653, 265 },	/* bl_level 176 */
++	{ 658, 267 },	/* bl_level 177 */
++	{ 662, 269 },	/* bl_level 178 */
++	{ 667, 271 },	/* bl_level 179 */
++	{ 672, 273 },	/* bl_level 180 */
++	{ 676, 275 },	/* bl_level 181 */
++	{ 681, 276 },	/* bl_level 182 */
++	{ 686, 278 },	/* bl_level 183 */
++	{ 690, 280 },	/* bl_level 184 */
++	{ 695, 282 },	/* bl_level 185 */
++	{ 700, 284 },	/* bl_level 186 */
++	{ 704, 286 },	/* bl_level 187 */
++	{ 709, 288 },	/* bl_level 188 */
++	{ 714, 290 },	/* bl_level 189 */
++	{ 718, 292 },	/* bl_level 190 */
++	{ 723, 294 },	/* bl_level 191 */
++	{ 728, 296 },	/* bl_level 192 */
++	{ 733, 298 },	/* bl_level 193 */
++	{ 737, 300 },	/* bl_level 194 */
++	{ 742, 302 },	/* bl_level 195 */
++	{ 747, 304 },	/* bl_level 196 */
++	{ 752, 306 },	/* bl_level 197 */
++	{ 757, 308 },	/* bl_level 198 */
++	{ 761, 310 },	/* bl_level 199 */
++	{ 766, 312 },	/* bl_level 200 */
++	{ 771, 314 },	/* bl_level 201 */
++	{ 776, 316 },	/* bl_level 202 */
++	{ 781, 318 },	/* bl_level 203 */
++	{ 786, 320 },	/* bl_level 204 */
++	{ 790, 322 },	/* bl_level 205 */
++	{ 795, 324 },	/* bl_level 206 */
++	{ 800, 326 },	/* bl_level 207 */
++	{ 805, 329 },	/* bl_level 208 */
++	{ 810, 331 },	/* bl_level 209 */
++	{ 815, 333 },	/* bl_level 210 */
++	{ 820, 335 },	/* bl_level 211 */
++	{ 824, 337 },	/* bl_level 212 */
++	{ 829, 339 },	/* bl_level 213 */
++	{ 834, 341 },	/* bl_level 214 */
++	{ 839, 343 },	/* bl_level 215 */
++	{ 844, 345 },	/* bl_level 216 */
++	{ 847, 346 },	/* bl_level 217 */
++	{ 852, 348 },	/* bl_level 218 */
++	{ 856, 350 },	/* bl_level 219 */
++	{ 860, 352 },	/* bl_level 220 */
++	{ 864, 354 },	/* bl_level 221 */
++	{ 869, 355 },	/* bl_level 222 */
++	{ 873, 357 },	/* bl_level 223 */
++	{ 878, 359 },	/* bl_level 224 */
++	{ 882, 361 },	/* bl_level 225 */
++	{ 887, 363 },	/* bl_level 226 */
++	{ 892, 365 },	/* bl_level 227 */
++	{ 897, 367 },	/* bl_level 228 */
++	{ 903, 370 },	/* bl_level 229 */
++	{ 909, 372 },	/* bl_level 230 */
++	{ 913, 374 },	/* bl_level 231 */
++	{ 918, 376 },	/* bl_level 232 */
++	{ 923, 378 },	/* bl_level 233 */
++	{ 928, 380 },	/* bl_level 234 */
++	{ 932, 382 },	/* bl_level 235 */
++	{ 936, 384 },	/* bl_level 236 */
++	{ 940, 385 },	/* bl_level 237 */
++	{ 944, 387 },	/* bl_level 238 */
++	{ 949, 389 },	/* bl_level 239 */
++	{ 954, 391 },	/* bl_level 240 */
++	{ 959, 393 },	/* bl_level 241 */
++	{ 963, 395 },	/* bl_level 242 */
++	{ 968, 397 },	/* bl_level 243 */
++	{ 973, 399 },	/* bl_level 244 */
++	{ 978, 401 },	/* bl_level 245 */
++	{ 982, 403 },	/* bl_level 246 */
++	{ 988, 405 },	/* bl_level 247 */
++	{ 993, 408 },	/* bl_level 248 */
++	{ 999, 410 },	/* bl_level 249 */
++	{ 1004, 412 },	/* bl_level 250 */
++	{ 1008, 414 },	/* bl_level 251 */
++	{ 1012, 415 },	/* bl_level 252 */
++	{ 1015, 417 },	/* bl_level 253 */
++	{ 1019, 418 },	/* bl_level 254 */
++	{ 1023, 420 },	/* bl_level 255 */
++};
++
++/* HBM gamma: indexed by bl_level - 256 (bl_level 256-486). */
++static const struct s6e3fc3_candela_entry s6e3fc3_candela_hbm[231] = {
++	{ 2, 427 },	/* bl_level 256 */
++	{ 4, 429 },	/* bl_level 257 */
++	{ 6, 430 },	/* bl_level 258 */
++	{ 9, 432 },	/* bl_level 259 */
++	{ 12, 434 },	/* bl_level 260 */
++	{ 14, 435 },	/* bl_level 261 */
++	{ 17, 437 },	/* bl_level 262 */
++	{ 19, 439 },	/* bl_level 263 */
++	{ 21, 440 },	/* bl_level 264 */
++	{ 24, 442 },	/* bl_level 265 */
++	{ 27, 443 },	/* bl_level 266 */
++	{ 29, 445 },	/* bl_level 267 */
++	{ 32, 446 },	/* bl_level 268 */
++	{ 34, 448 },	/* bl_level 269 */
++	{ 36, 450 },	/* bl_level 270 */
++	{ 39, 451 },	/* bl_level 271 */
++	{ 42, 453 },	/* bl_level 272 */
++	{ 44, 454 },	/* bl_level 273 */
++	{ 47, 456 },	/* bl_level 274 */
++	{ 49, 458 },	/* bl_level 275 */
++	{ 51, 459 },	/* bl_level 276 */
++	{ 54, 461 },	/* bl_level 277 */
++	{ 57, 463 },	/* bl_level 278 */
++	{ 59, 464 },	/* bl_level 279 */
++	{ 62, 466 },	/* bl_level 280 */
++	{ 64, 468 },	/* bl_level 281 */
++	{ 66, 469 },	/* bl_level 282 */
++	{ 69, 471 },	/* bl_level 283 */
++	{ 72, 473 },	/* bl_level 284 */
++	{ 74, 474 },	/* bl_level 285 */
++	{ 77, 476 },	/* bl_level 286 */
++	{ 79, 478 },	/* bl_level 287 */
++	{ 81, 479 },	/* bl_level 288 */
++	{ 84, 481 },	/* bl_level 289 */
++	{ 87, 482 },	/* bl_level 290 */
++	{ 89, 484 },	/* bl_level 291 */
++	{ 92, 485 },	/* bl_level 292 */
++	{ 94, 487 },	/* bl_level 293 */
++	{ 96, 488 },	/* bl_level 294 */
++	{ 99, 490 },	/* bl_level 295 */
++	{ 102, 492 },	/* bl_level 296 */
++	{ 104, 493 },	/* bl_level 297 */
++	{ 106, 495 },	/* bl_level 298 */
++	{ 109, 497 },	/* bl_level 299 */
++	{ 111, 498 },	/* bl_level 300 */
++	{ 114, 500 },	/* bl_level 301 */
++	{ 117, 502 },	/* bl_level 302 */
++	{ 119, 503 },	/* bl_level 303 */
++	{ 121, 505 },	/* bl_level 304 */
++	{ 124, 507 },	/* bl_level 305 */
++	{ 126, 508 },	/* bl_level 306 */
++	{ 129, 510 },	/* bl_level 307 */
++	{ 132, 512 },	/* bl_level 308 */
++	{ 134, 513 },	/* bl_level 309 */
++	{ 136, 515 },	/* bl_level 310 */
++	{ 139, 516 },	/* bl_level 311 */
++	{ 141, 518 },	/* bl_level 312 */
++	{ 144, 519 },	/* bl_level 313 */
++	{ 147, 521 },	/* bl_level 314 */
++	{ 149, 523 },	/* bl_level 315 */
++	{ 151, 524 },	/* bl_level 316 */
++	{ 154, 526 },	/* bl_level 317 */
++	{ 156, 527 },	/* bl_level 318 */
++	{ 159, 529 },	/* bl_level 319 */
++	{ 162, 531 },	/* bl_level 320 */
++	{ 164, 532 },	/* bl_level 321 */
++	{ 166, 534 },	/* bl_level 322 */
++	{ 169, 536 },	/* bl_level 323 */
++	{ 171, 537 },	/* bl_level 324 */
++	{ 174, 539 },	/* bl_level 325 */
++	{ 177, 541 },	/* bl_level 326 */
++	{ 179, 542 },	/* bl_level 327 */
++	{ 181, 544 },	/* bl_level 328 */
++	{ 184, 546 },	/* bl_level 329 */
++	{ 186, 547 },	/* bl_level 330 */
++	{ 189, 549 },	/* bl_level 331 */
++	{ 192, 551 },	/* bl_level 332 */
++	{ 194, 552 },	/* bl_level 333 */
++	{ 196, 554 },	/* bl_level 334 */
++	{ 199, 555 },	/* bl_level 335 */
++	{ 201, 557 },	/* bl_level 336 */
++	{ 204, 558 },	/* bl_level 337 */
++	{ 207, 560 },	/* bl_level 338 */
++	{ 209, 561 },	/* bl_level 339 */
++	{ 211, 563 },	/* bl_level 340 */
++	{ 214, 565 },	/* bl_level 341 */
++	{ 216, 566 },	/* bl_level 342 */
++	{ 219, 568 },	/* bl_level 343 */
++	{ 222, 570 },	/* bl_level 344 */
++	{ 224, 571 },	/* bl_level 345 */
++	{ 226, 573 },	/* bl_level 346 */
++	{ 229, 575 },	/* bl_level 347 */
++	{ 231, 576 },	/* bl_level 348 */
++	{ 234, 578 },	/* bl_level 349 */
++	{ 237, 580 },	/* bl_level 350 */
++	{ 239, 581 },	/* bl_level 351 */
++	{ 241, 583 },	/* bl_level 352 */
++	{ 244, 585 },	/* bl_level 353 */
++	{ 246, 586 },	/* bl_level 354 */
++	{ 249, 588 },	/* bl_level 355 */
++	{ 252, 589 },	/* bl_level 356 */
++	{ 254, 591 },	/* bl_level 357 */
++	{ 256, 593 },	/* bl_level 358 */
++	{ 259, 594 },	/* bl_level 359 */
++	{ 261, 596 },	/* bl_level 360 */
++	{ 264, 597 },	/* bl_level 361 */
++	{ 267, 599 },	/* bl_level 362 */
++	{ 269, 600 },	/* bl_level 363 */
++	{ 271, 602 },	/* bl_level 364 */
++	{ 274, 604 },	/* bl_level 365 */
++	{ 276, 605 },	/* bl_level 366 */
++	{ 279, 607 },	/* bl_level 367 */
++	{ 281, 608 },	/* bl_level 368 */
++	{ 284, 610 },	/* bl_level 369 */
++	{ 286, 612 },	/* bl_level 370 */
++	{ 288, 613 },	/* bl_level 371 */
++	{ 291, 615 },	/* bl_level 372 */
++	{ 294, 617 },	/* bl_level 373 */
++	{ 296, 618 },	/* bl_level 374 */
++	{ 299, 620 },	/* bl_level 375 */
++	{ 301, 622 },	/* bl_level 376 */
++	{ 303, 623 },	/* bl_level 377 */
++	{ 306, 625 },	/* bl_level 378 */
++	{ 309, 627 },	/* bl_level 379 */
++	{ 311, 628 },	/* bl_level 380 */
++	{ 314, 630 },	/* bl_level 381 */
++	{ 316, 631 },	/* bl_level 382 */
++	{ 318, 633 },	/* bl_level 383 */
++	{ 321, 634 },	/* bl_level 384 */
++	{ 324, 636 },	/* bl_level 385 */
++	{ 326, 638 },	/* bl_level 386 */
++	{ 329, 639 },	/* bl_level 387 */
++	{ 331, 641 },	/* bl_level 388 */
++	{ 333, 642 },	/* bl_level 389 */
++	{ 336, 644 },	/* bl_level 390 */
++	{ 339, 646 },	/* bl_level 391 */
++	{ 341, 647 },	/* bl_level 392 */
++	{ 344, 649 },	/* bl_level 393 */
++	{ 346, 651 },	/* bl_level 394 */
++	{ 348, 652 },	/* bl_level 395 */
++	{ 351, 654 },	/* bl_level 396 */
++	{ 354, 656 },	/* bl_level 397 */
++	{ 356, 657 },	/* bl_level 398 */
++	{ 359, 659 },	/* bl_level 399 */
++	{ 361, 661 },	/* bl_level 400 */
++	{ 363, 662 },	/* bl_level 401 */
++	{ 366, 664 },	/* bl_level 402 */
++	{ 369, 666 },	/* bl_level 403 */
++	{ 371, 667 },	/* bl_level 404 */
++	{ 374, 669 },	/* bl_level 405 */
++	{ 376, 670 },	/* bl_level 406 */
++	{ 378, 672 },	/* bl_level 407 */
++	{ 381, 673 },	/* bl_level 408 */
++	{ 384, 675 },	/* bl_level 409 */
++	{ 386, 676 },	/* bl_level 410 */
++	{ 389, 678 },	/* bl_level 411 */
++	{ 391, 680 },	/* bl_level 412 */
++	{ 393, 681 },	/* bl_level 413 */
++	{ 396, 683 },	/* bl_level 414 */
++	{ 399, 685 },	/* bl_level 415 */
++	{ 401, 686 },	/* bl_level 416 */
++	{ 404, 688 },	/* bl_level 417 */
++	{ 406, 690 },	/* bl_level 418 */
++	{ 408, 691 },	/* bl_level 419 */
++	{ 411, 693 },	/* bl_level 420 */
++	{ 414, 695 },	/* bl_level 421 */
++	{ 416, 696 },	/* bl_level 422 */
++	{ 419, 698 },	/* bl_level 423 */
++	{ 421, 700 },	/* bl_level 424 */
++	{ 423, 701 },	/* bl_level 425 */
++	{ 426, 703 },	/* bl_level 426 */
++	{ 429, 704 },	/* bl_level 427 */
++	{ 431, 706 },	/* bl_level 428 */
++	{ 434, 708 },	/* bl_level 429 */
++	{ 436, 709 },	/* bl_level 430 */
++	{ 438, 711 },	/* bl_level 431 */
++	{ 441, 712 },	/* bl_level 432 */
++	{ 444, 714 },	/* bl_level 433 */
++	{ 446, 715 },	/* bl_level 434 */
++	{ 449, 717 },	/* bl_level 435 */
++	{ 451, 719 },	/* bl_level 436 */
++	{ 453, 720 },	/* bl_level 437 */
++	{ 456, 722 },	/* bl_level 438 */
++	{ 459, 724 },	/* bl_level 439 */
++	{ 461, 725 },	/* bl_level 440 */
++	{ 464, 727 },	/* bl_level 441 */
++	{ 466, 729 },	/* bl_level 442 */
++	{ 468, 730 },	/* bl_level 443 */
++	{ 471, 732 },	/* bl_level 444 */
++	{ 474, 734 },	/* bl_level 445 */
++	{ 476, 735 },	/* bl_level 446 */
++	{ 479, 737 },	/* bl_level 447 */
++	{ 481, 739 },	/* bl_level 448 */
++	{ 483, 740 },	/* bl_level 449 */
++	{ 486, 742 },	/* bl_level 450 */
++	{ 489, 743 },	/* bl_level 451 */
++	{ 491, 745 },	/* bl_level 452 */
++	{ 494, 746 },	/* bl_level 453 */
++	{ 496, 748 },	/* bl_level 454 */
++	{ 498, 749 },	/* bl_level 455 */
++	{ 501, 751 },	/* bl_level 456 */
++	{ 504, 753 },	/* bl_level 457 */
++	{ 506, 754 },	/* bl_level 458 */
++	{ 509, 756 },	/* bl_level 459 */
++	{ 511, 758 },	/* bl_level 460 */
++	{ 513, 759 },	/* bl_level 461 */
++	{ 516, 761 },	/* bl_level 462 */
++	{ 519, 763 },	/* bl_level 463 */
++	{ 521, 764 },	/* bl_level 464 */
++	{ 524, 766 },	/* bl_level 465 */
++	{ 526, 768 },	/* bl_level 466 */
++	{ 528, 769 },	/* bl_level 467 */
++	{ 531, 771 },	/* bl_level 468 */
++	{ 534, 773 },	/* bl_level 469 */
++	{ 536, 774 },	/* bl_level 470 */
++	{ 539, 776 },	/* bl_level 471 */
++	{ 541, 777 },	/* bl_level 472 */
++	{ 543, 779 },	/* bl_level 473 */
++	{ 546, 781 },	/* bl_level 474 */
++	{ 549, 782 },	/* bl_level 475 */
++	{ 551, 784 },	/* bl_level 476 */
++	{ 554, 785 },	/* bl_level 477 */
++	{ 556, 787 },	/* bl_level 478 */
++	{ 558, 788 },	/* bl_level 479 */
++	{ 561, 790 },	/* bl_level 480 */
++	{ 564, 792 },	/* bl_level 481 */
++	{ 566, 793 },	/* bl_level 482 */
++	{ 569, 795 },	/* bl_level 483 */
++	{ 571, 797 },	/* bl_level 484 */
++	{ 573, 798 },	/* bl_level 485 */
++	{ 576, 800 },	/* bl_level 486 */
++};
++
++struct s6e3fc3_aor { u8 b119; u8 b120; u8 b121; };
++
++/* AOR bytes for DCS 0x63, indexed by cd_idx (== candela map row idx). */
++static const struct s6e3fc3_aor s6e3fc3_aor_normal[256] = {
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++	{ 0x00, 0x00, 0x18 },
++};
++
++static const struct s6e3fc3_aor s6e3fc3_aor_hbm[231] = {
++	{ 0x01, 0x01, 0x90 },
++	{ 0x01, 0x01, 0x8b },
++	{ 0x01, 0x01, 0x86 },
++	{ 0x01, 0x01, 0x81 },
++	{ 0x01, 0x01, 0x7c },
++	{ 0x01, 0x01, 0x77 },
++	{ 0x01, 0x01, 0x72 },
++	{ 0x01, 0x01, 0x6d },
++	{ 0x01, 0x01, 0x68 },
++	{ 0x01, 0x01, 0x63 },
++	{ 0x01, 0x01, 0x5e },
++	{ 0x01, 0x01, 0x59 },
++	{ 0x01, 0x01, 0x54 },
++	{ 0x01, 0x01, 0x4f },
++	{ 0x01, 0x01, 0x4a },
++	{ 0x01, 0x01, 0x45 },
++	{ 0x01, 0x01, 0x40 },
++	{ 0x01, 0x01, 0x3b },
++	{ 0x01, 0x01, 0x36 },
++	{ 0x01, 0x01, 0x31 },
++	{ 0x01, 0x01, 0x2c },
++	{ 0x01, 0x01, 0x27 },
++	{ 0x01, 0x01, 0x22 },
++	{ 0x01, 0x01, 0x1d },
++	{ 0x01, 0x01, 0x18 },
++	{ 0x01, 0x01, 0x13 },
++	{ 0x01, 0x01, 0x0e },
++	{ 0x01, 0x01, 0x09 },
++	{ 0x01, 0x01, 0x04 },
++	{ 0x01, 0x00, 0xff },
++	{ 0x01, 0x00, 0xfa },
++	{ 0x01, 0x00, 0xf5 },
++	{ 0x01, 0x00, 0xf0 },
++	{ 0x01, 0x00, 0xeb },
++	{ 0x01, 0x00, 0xe6 },
++	{ 0x01, 0x00, 0xe1 },
++	{ 0x01, 0x00, 0xdc },
++	{ 0x01, 0x00, 0xd7 },
++	{ 0x01, 0x00, 0xd2 },
++	{ 0x01, 0x00, 0xcd },
++	{ 0x01, 0x00, 0xc8 },
++	{ 0x01, 0x00, 0xc3 },
++	{ 0x01, 0x00, 0xbe },
++	{ 0x01, 0x00, 0xb9 },
++	{ 0x01, 0x00, 0xb4 },
++	{ 0x01, 0x00, 0xaf },
++	{ 0x01, 0x00, 0xaa },
++	{ 0x01, 0x00, 0xa5 },
++	{ 0x01, 0x00, 0xa0 },
++	{ 0x01, 0x00, 0x9b },
++	{ 0x01, 0x00, 0x96 },
++	{ 0x01, 0x00, 0x91 },
++	{ 0x01, 0x00, 0x8c },
++	{ 0x01, 0x00, 0x87 },
++	{ 0x01, 0x00, 0x82 },
++	{ 0x01, 0x00, 0x7d },
++	{ 0x01, 0x00, 0x78 },
++	{ 0x01, 0x00, 0x73 },
++	{ 0x01, 0x00, 0x6e },
++	{ 0x01, 0x00, 0x69 },
++	{ 0x01, 0x00, 0x64 },
++	{ 0x01, 0x00, 0x5f },
++	{ 0x01, 0x00, 0x5a },
++	{ 0x01, 0x00, 0x55 },
++	{ 0x01, 0x00, 0x50 },
++	{ 0x01, 0x00, 0x4b },
++	{ 0x01, 0x00, 0x46 },
++	{ 0x01, 0x00, 0x41 },
++	{ 0x01, 0x00, 0x3c },
++	{ 0x01, 0x00, 0x37 },
++	{ 0x01, 0x00, 0x32 },
++	{ 0x01, 0x00, 0x2d },
++	{ 0x01, 0x00, 0x28 },
++	{ 0x01, 0x00, 0x23 },
++	{ 0x01, 0x00, 0x1e },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++	{ 0x01, 0x00, 0x18 },
++};
+diff --git a/include/linux/firmware/qcom/qcom_scm.h b/include/linux/firmware/qcom/qcom_scm.h
+index 256f6a085..2158bbecc 100644
+--- a/include/linux/firmware/qcom/qcom_scm.h
++++ b/include/linux/firmware/qcom/qcom_scm.h
+@@ -156,6 +156,8 @@ int qcom_scm_shm_bridge_delete(u64 handle);
+ int qcom_scm_qseecom_app_get_id(const char *app_name, u32 *app_id);
+ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+ 			      void *rsp, size_t rsp_size);
++int qcom_scm_qseecom_raw_call(u32 owner, u32 svc, u32 cmd, u32 arginfo,
++			      const u64 *args, u64 *res);
+ 
+ #else /* CONFIG_QCOM_QSEECOM */
+ 
+diff --git a/include/uapi/linux/qseecom.h b/include/uapi/linux/qseecom.h
+new file mode 100644
+index 000000000..6dfe045d1
+--- /dev/null
++++ b/include/uapi/linux/qseecom.h
+@@ -0,0 +1,413 @@
++/* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */
++/*
++ * Copyright (c) 2017, 2019, The Linux Foundation. All rights reserved.
++ */
++
++#ifndef _UAPI_QSEECOM_H_
++#define _UAPI_QSEECOM_H_
++
++#include <linux/types.h>
++#include <linux/ioctl.h>
++
++#define MAX_ION_FD  4
++#define MAX_APP_NAME_SIZE  64
++#define QSEECOM_HASH_SIZE  32
++
++/* qseecom_ta_heap allocation retry delay (ms) and max attemp count */
++#define QSEECOM_TA_ION_ALLOCATE_DELAY           50
++#define QSEECOM_TA_ION_ALLOCATE_MAX_ATTEMP      20
++
++#define ICE_KEY_SIZE 32
++#define ICE_SALT_SIZE 32
++
++/*
++ * struct qseecom_register_listener_req -
++ *      for register listener ioctl request
++ * @listener_id - service id (shared between userspace and QSE)
++ * @ifd_data_fd - ion handle
++ * @virt_sb_base - shared buffer base in user space
++ * @sb_size - shared buffer size
++ */
++struct qseecom_register_listener_req {
++	uint32_t listener_id; /* in */
++	int32_t ifd_data_fd; /* in */
++	void *virt_sb_base; /* in */
++	uint32_t sb_size; /* in */
++};
++
++/*
++ * struct qseecom_send_cmd_req - for send command ioctl request
++ * @cmd_req_len - command buffer length
++ * @cmd_req_buf - command buffer
++ * @resp_len - response buffer length
++ * @resp_buf - response buffer
++ */
++struct qseecom_send_cmd_req {
++	void *cmd_req_buf; /* in */
++	unsigned int cmd_req_len; /* in */
++	void *resp_buf; /* in/out */
++	unsigned int resp_len; /* in/out */
++};
++
++/*
++ * struct qseecom_ion_fd_info - ion fd handle data information
++ * @fd - ion handle to some memory allocated in user space
++ * @cmd_buf_offset - command buffer offset
++ */
++struct qseecom_ion_fd_info {
++	int32_t fd;
++	uint32_t cmd_buf_offset;
++};
++/*
++ * struct qseecom_send_modfd_cmd_req - for send command ioctl request
++ * @cmd_req_len - command buffer length
++ * @cmd_req_buf - command buffer
++ * @resp_len - response buffer length
++ * @resp_buf - response buffer
++ * @ifd_data_fd - ion handle to memory allocated in user space
++ * @cmd_buf_offset - command buffer offset
++ */
++struct qseecom_send_modfd_cmd_req {
++	void *cmd_req_buf; /* in */
++	unsigned int cmd_req_len; /* in */
++	void *resp_buf; /* in/out */
++	unsigned int resp_len; /* in/out */
++	struct qseecom_ion_fd_info ifd_data[MAX_ION_FD];
++};
++
++/*
++ * struct qseecom_listener_send_resp_req - signal to continue the send_cmd req.
++ * Used as a trigger from HLOS service to notify QSEECOM that it's done with its
++ * operation and provide the response for QSEECOM can continue the incomplete
++ * command execution
++ * @resp_len - Length of the response
++ * @resp_buf - Response buffer where the response of the cmd should go.
++ */
++struct qseecom_send_resp_req {
++	void *resp_buf; /* in */
++	unsigned int resp_len; /* in */
++};
++
++/*
++ * struct qseecom_load_img_data - for sending image length information and
++ * ion file descriptor to the qseecom driver. ion file descriptor is used
++ * for retrieving the ion file handle and in turn the physical address of
++ * the image location.
++ * @mdt_len - Length of the .mdt file in bytes.
++ * @img_len - Length of the .mdt + .b00 +..+.bxx images files in bytes
++ * @ion_fd - Ion file descriptor used when allocating memory.
++ * @img_name - Name of the image.
++ * @app_arch - Architecture of the image, i.e. 32bit or 64bit app
++ */
++struct qseecom_load_img_req {
++	uint32_t mdt_len; /* in */
++	uint32_t img_len; /* in */
++	int32_t  ifd_data_fd; /* in */
++	char	 img_name[MAX_APP_NAME_SIZE]; /* in */
++	uint32_t app_arch; /* in */
++	uint32_t app_id; /* out*/
++};
++
++struct qseecom_set_sb_mem_param_req {
++	int32_t ifd_data_fd; /* in */
++	void *virt_sb_base; /* in */
++	uint32_t sb_len; /* in */
++};
++
++/*
++ * struct qseecom_qseos_version_req - get qseos version
++ * @qseos_version - version number
++ */
++struct qseecom_qseos_version_req {
++	unsigned int qseos_version; /* in */
++};
++
++/*
++ * struct qseecom_qseos_app_load_query - verify if app is loaded in qsee
++ * @app_name[MAX_APP_NAME_SIZE]-  name of the app.
++ * @app_id - app id.
++ */
++struct qseecom_qseos_app_load_query {
++	char app_name[MAX_APP_NAME_SIZE]; /* in */
++	uint32_t app_id; /* out */
++	uint32_t app_arch;
++};
++
++struct qseecom_send_svc_cmd_req {
++	uint32_t cmd_id;
++	void *cmd_req_buf; /* in */
++	unsigned int cmd_req_len; /* in */
++	void *resp_buf; /* in/out */
++	unsigned int resp_len; /* in/out */
++};
++
++enum qseecom_key_management_usage_type {
++	QSEOS_KM_USAGE_DISK_ENCRYPTION = 0x01,
++	QSEOS_KM_USAGE_FILE_ENCRYPTION = 0x02,
++	QSEOS_KM_USAGE_UFS_ICE_DISK_ENCRYPTION = 0x03,
++	QSEOS_KM_USAGE_SDCC_ICE_DISK_ENCRYPTION = 0x04,
++	QSEOS_KM_USAGE_MAX
++};
++
++struct qseecom_create_key_req {
++	unsigned char hash32[QSEECOM_HASH_SIZE];
++	enum qseecom_key_management_usage_type usage;
++};
++
++struct qseecom_wipe_key_req {
++	enum qseecom_key_management_usage_type usage;
++	int wipe_key_flag;/* 1->remove key from storage(alone with clear key) */
++			  /* 0->do not remove from storage (clear key) */
++};
++
++struct qseecom_update_key_userinfo_req {
++	unsigned char current_hash32[QSEECOM_HASH_SIZE];
++	unsigned char new_hash32[QSEECOM_HASH_SIZE];
++	enum qseecom_key_management_usage_type usage;
++};
++
++#define SHA256_DIGEST_LENGTH	(256/8)
++/*
++ * struct qseecom_save_partition_hash_req
++ * @partition_id - partition id.
++ * @hash[SHA256_DIGEST_LENGTH] -  sha256 digest.
++ */
++struct qseecom_save_partition_hash_req {
++	int partition_id; /* in */
++	char digest[SHA256_DIGEST_LENGTH]; /* in */
++};
++
++/*
++ * struct qseecom_is_es_activated_req
++ * @is_activated - 1=true , 0=false
++ */
++struct qseecom_is_es_activated_req {
++	int is_activated; /* out */
++};
++
++/*
++ * struct qseecom_mdtp_cipher_dip_req
++ * @in_buf - input buffer
++ * @in_buf_size - input buffer size
++ * @out_buf - output buffer
++ * @out_buf_size - output buffer size
++ * @direction - 0=encrypt, 1=decrypt
++ */
++struct qseecom_mdtp_cipher_dip_req {
++	uint8_t *in_buf;
++	uint32_t in_buf_size;
++	uint8_t *out_buf;
++	uint32_t out_buf_size;
++	uint32_t direction;
++};
++
++enum qseecom_bandwidth_request_mode {
++	INACTIVE = 0,
++	LOW,
++	MEDIUM,
++	HIGH,
++};
++
++/*
++ * struct qseecom_send_modfd_resp - for send command ioctl request
++ * @req_len - command buffer length
++ * @req_buf - command buffer
++ * @ifd_data_fd - ion handle to memory allocated in user space
++ * @cmd_buf_offset - command buffer offset
++ */
++struct qseecom_send_modfd_listener_resp {
++	void *resp_buf_ptr; /* in */
++	unsigned int resp_len; /* in */
++	struct qseecom_ion_fd_info ifd_data[MAX_ION_FD]; /* in */
++};
++
++struct qseecom_qteec_req {
++	void    *req_ptr;
++	uint32_t    req_len;
++	void    *resp_ptr;
++	uint32_t    resp_len;
++};
++
++struct qseecom_qteec_modfd_req {
++	void    *req_ptr;
++	uint32_t    req_len;
++	void    *resp_ptr;
++	uint32_t    resp_len;
++	struct qseecom_ion_fd_info ifd_data[MAX_ION_FD];
++};
++
++struct qseecom_sg_entry {
++	uint32_t phys_addr;
++	uint32_t len;
++};
++
++struct qseecom_sg_entry_64bit {
++	uint64_t phys_addr;
++	uint32_t len;
++} __attribute__ ((packed));
++
++/*
++ * sg list buf format version
++ * 1: Legacy format to support only 512 SG list entries
++ * 2: new format to support > 512 entries
++ */
++#define QSEECOM_SG_LIST_BUF_FORMAT_VERSION_1	1
++#define QSEECOM_SG_LIST_BUF_FORMAT_VERSION_2	2
++
++struct qseecom_sg_list_buf_hdr_64bit {
++	struct qseecom_sg_entry_64bit  blank_entry;	/* must be all 0 */
++	uint32_t version;		/* sg list buf format version */
++	uint64_t new_buf_phys_addr;	/* PA of new buffer */
++	uint32_t nents_total;		/* Total number of SG entries */
++} __attribute__ ((packed));
++
++#define QSEECOM_SG_LIST_BUF_HDR_SZ_64BIT	\
++			sizeof(struct qseecom_sg_list_buf_hdr_64bit)
++
++#define MAX_CE_PIPE_PAIR_PER_UNIT 3
++#define INVALID_CE_INFO_UNIT_NUM 0xffffffff
++
++#define CE_PIPE_PAIR_USE_TYPE_FDE 0
++#define CE_PIPE_PAIR_USE_TYPE_PFE 1
++
++struct qseecom_ce_pipe_entry {
++	int valid;
++	unsigned int ce_num;
++	unsigned int ce_pipe_pair;
++};
++
++struct qseecom_ice_data_t {
++	int flag;
++};
++
++#define MAX_CE_INFO_HANDLE_SIZE 32
++struct qseecom_ce_info_req {
++	unsigned char handle[MAX_CE_INFO_HANDLE_SIZE];
++	unsigned int usage;
++	unsigned int unit_num;
++	unsigned int num_ce_pipe_entries;
++	struct qseecom_ce_pipe_entry ce_pipe_entry[MAX_CE_PIPE_PAIR_PER_UNIT];
++};
++
++struct qseecom_ice_key_data_t {
++	uint8_t key[ICE_KEY_SIZE];
++	uint32_t key_len;
++	uint8_t salt[ICE_SALT_SIZE];
++	uint32_t salt_len;
++};
++
++#define SG_ENTRY_SZ		sizeof(struct qseecom_sg_entry)
++#define SG_ENTRY_SZ_64BIT	sizeof(struct qseecom_sg_entry_64bit)
++
++struct file;
++
++
++#define QSEECOM_IOC_MAGIC    0x97
++
++
++#define QSEECOM_IOCTL_REGISTER_LISTENER_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 1, struct qseecom_register_listener_req)
++
++#define QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 2)
++
++#define QSEECOM_IOCTL_SEND_CMD_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 3, struct qseecom_send_cmd_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_CMD_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 4, struct qseecom_send_modfd_cmd_req)
++
++#define QSEECOM_IOCTL_RECEIVE_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 5)
++
++#define QSEECOM_IOCTL_SEND_RESP_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 6)
++
++#define QSEECOM_IOCTL_LOAD_APP_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 7, struct qseecom_load_img_req)
++
++#define QSEECOM_IOCTL_SET_MEM_PARAM_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 8, struct qseecom_set_sb_mem_param_req)
++
++#define QSEECOM_IOCTL_UNLOAD_APP_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 9)
++
++#define QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 10, struct qseecom_qseos_version_req)
++
++#define QSEECOM_IOCTL_PERF_ENABLE_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 11)
++
++#define QSEECOM_IOCTL_PERF_DISABLE_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 12)
++
++#define QSEECOM_IOCTL_LOAD_EXTERNAL_ELF_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 13, struct qseecom_load_img_req)
++
++#define QSEECOM_IOCTL_UNLOAD_EXTERNAL_ELF_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 14)
++
++#define QSEECOM_IOCTL_APP_LOADED_QUERY_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 15, struct qseecom_qseos_app_load_query)
++
++#define QSEECOM_IOCTL_SEND_CMD_SERVICE_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 16, struct qseecom_send_svc_cmd_req)
++
++#define QSEECOM_IOCTL_CREATE_KEY_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 17, struct qseecom_create_key_req)
++
++#define QSEECOM_IOCTL_WIPE_KEY_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 18, struct qseecom_wipe_key_req)
++
++#define QSEECOM_IOCTL_SAVE_PARTITION_HASH_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 19, struct qseecom_save_partition_hash_req)
++
++#define QSEECOM_IOCTL_IS_ES_ACTIVATED_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 20, struct qseecom_is_es_activated_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_RESP \
++	_IOWR(QSEECOM_IOC_MAGIC, 21, struct qseecom_send_modfd_listener_resp)
++
++#define QSEECOM_IOCTL_SET_BUS_SCALING_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 23, int)
++
++#define QSEECOM_IOCTL_UPDATE_KEY_USER_INFO_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 24, struct qseecom_update_key_userinfo_req)
++
++#define QSEECOM_QTEEC_IOCTL_OPEN_SESSION_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 30, struct qseecom_qteec_modfd_req)
++
++#define QSEECOM_QTEEC_IOCTL_CLOSE_SESSION_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 31, struct qseecom_qteec_req)
++
++#define QSEECOM_QTEEC_IOCTL_INVOKE_MODFD_CMD_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 32, struct qseecom_qteec_modfd_req)
++
++#define QSEECOM_QTEEC_IOCTL_REQUEST_CANCELLATION_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 33, struct qseecom_qteec_modfd_req)
++
++#define QSEECOM_IOCTL_MDTP_CIPHER_DIP_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 34, struct qseecom_mdtp_cipher_dip_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 35, struct qseecom_send_modfd_cmd_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_RESP_64 \
++	_IOWR(QSEECOM_IOC_MAGIC, 36, struct qseecom_send_modfd_listener_resp)
++
++#define QSEECOM_IOCTL_GET_CE_PIPE_INFO \
++	_IOWR(QSEECOM_IOC_MAGIC, 40, struct qseecom_ce_info_req)
++
++#define QSEECOM_IOCTL_FREE_CE_PIPE_INFO \
++	_IOWR(QSEECOM_IOC_MAGIC, 41, struct qseecom_ce_info_req)
++
++#define QSEECOM_IOCTL_QUERY_CE_PIPE_INFO \
++	_IOWR(QSEECOM_IOC_MAGIC, 42, struct qseecom_ce_info_req)
++
++#define QSEECOM_IOCTL_SET_ICE_INFO \
++	_IOWR(QSEECOM_IOC_MAGIC, 43, struct qseecom_ice_data_t)
++
++#define QSEECOM_IOCTL_FBE_CLEAR_KEY \
++	_IOWR(QSEECOM_IOC_MAGIC, 44, struct qseecom_ice_key_data_t)
++
++#endif /* _UAPI_QSEECOM_H_ */
+diff --git a/include/ufs/ufshcd.h b/include/ufs/ufshcd.h
+index be62165b7..6feb231be 100644
+--- a/include/ufs/ufshcd.h
++++ b/include/ufs/ufshcd.h
+@@ -1436,6 +1436,10 @@ static inline bool ufshcd_is_auto_hibern8_enabled(struct ufs_hba *hba)
+ 
+ static inline bool ufshcd_is_wb_allowed(struct ufs_hba *hba)
+ {
++	/* r8q KLUDG4UHDB-B2D1: WB retorna -95; quirk tem que valer
++	 * em todo toggle, nao so no probe (autoria Hirumisu) */
++	if (hba->dev_quirks & UFS_DEVICE_QUIRK_NO_WRITE_BOOSTER)
++		return false;
+ 	return hba->caps & UFSHCD_CAP_WB_EN;
+ }
+ 
+-- 
+2.43.0
+

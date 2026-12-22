@@ -1,0 +1,6 @@
+KernelSU nested repo (not dumped, clone it):
+  path: kernel/samsung/sm8250/KernelSU
+  remote: https://github.com/doubledashdot/sKernelSU
+  HEAD: 714d4be749b83fd90cc7a2fcca8f95d7474083fc
+  dirty_lines: 0
+  symlink: kernel/samsung/sm8250/drivers/kernelsu -> ../KernelSU/kernel

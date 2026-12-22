@@ -1,0 +1,192 @@
+From 4c2562d8075642757815209a7b656fa4a3d55199 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:39:12 +0000
+Subject: [PATCH] qcom-common: limites termicos sm8250 (Hirumisu)
+
+---
+ soc/sm8250/thermal/thermal-sm8250.json | 64 +++++++++++++-------------
+ 1 file changed, 32 insertions(+), 32 deletions(-)
+
+diff --git a/soc/sm8250/thermal/thermal-sm8250.json b/soc/sm8250/thermal/thermal-sm8250.json
+index 95cbf59..a2c6134 100644
+--- a/soc/sm8250/thermal/thermal-sm8250.json
++++ b/soc/sm8250/thermal/thermal-sm8250.json
+@@ -6,8 +6,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -17,8 +17,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -28,8 +28,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -39,8 +39,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -50,8 +50,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -61,8 +61,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -72,8 +72,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -83,8 +83,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -94,8 +94,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -105,8 +105,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -116,8 +116,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -127,8 +127,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -138,8 +138,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -149,8 +149,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -160,8 +160,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+@@ -171,8 +171,8 @@
+             "Throttling":[
+                 {
+                     "Type": "Hot",
+-                    "Severe": 90,
+-                    "Shutdown": 110
++                    "Severe": 75,
++                    "Shutdown": 100
+                 }
+             ]
+         },
+-- 
+2.43.0
+

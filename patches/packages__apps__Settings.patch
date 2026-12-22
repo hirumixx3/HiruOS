@@ -1,0 +1,439 @@
+# HiruOS patch: packages/apps/Settings
+# base HEAD: 9d21c1c6a73c4904f0074601772f60c42158edb2
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index d0efc5b..1ebc34d 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -6374,6 +6374,7 @@
+ 
+         <!-- The Evolver -->
+         <activity android:name="Settings$EvolutionSettingsActivity"
++                  android:icon="@mipmap/ic_launcher_evolver"
+                   android:label="@string/evolver_dashboard_title"
+                   android:exported="true">
+             <intent-filter android:priority="1">
+diff --git a/res/drawable/ic_launcher_settings.xml b/res/drawable/ic_launcher_settings.xml
+deleted file mode 100644
+index c75230c..0000000
+--- a/res/drawable/ic_launcher_settings.xml
++++ /dev/null
+@@ -1,32 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:aapt="http://schemas.android.com/aapt"
+-    android:width="108dp"
+-    android:height="108dp"
+-    android:viewportWidth="108"
+-    android:viewportHeight="108">
+-    <path
+-        android:fillColor="#3186ff"
+-        android:pathData="M54,28c1.33,0,2.63.1,3.91.29,1.49.22,2.69,1.29,3.26,2.68l.99,2.4c.92,2.24,3.23,3.57,5.63,3.25l2.57-.35c1.49-.2,3.01.3,3.95,1.48,1.63,2.03,2.95,4.31,3.92,6.77.55,1.4.22,2.97-.7,4.16l-1.59,2.06c-1.48,1.91-1.48,4.59,0,6.5l1.59,2.06c.92,1.19,1.24,2.76.7,4.16-.96,2.46-2.29,4.74-3.92,6.77-.94,1.17-2.46,1.68-3.95,1.48l-2.57-.35c-2.4-.32-4.71,1.01-5.63,3.25l-.99,2.4c-.57,1.39-1.77,2.46-3.26,2.68-1.27.19-2.58.29-3.91.29s-2.63-.1-3.91-.29c-1.49-.22-2.69-1.29-3.26-2.68l-.99-2.4c-.92-2.24-3.23-3.57-5.63-3.25l-2.57.35c-1.49.2-3.01-.3-3.95-1.48-1.63-2.03-2.95-4.31-3.92-6.77-.55-1.4-.22-2.97.7-4.16l1.59-2.06c1.48-1.91,1.48-4.59,0-6.5l-1.59-2.06c-.92-1.19-1.24-2.76-.7-4.16.96-2.46,2.29-4.74,3.92-6.77.94-1.17,2.46-1.68,3.95-1.48l2.57.35c2.4.32,4.71-1.01,5.63-3.25l.99-2.4c.57-1.39,1.77-2.46,3.26-2.68,1.27-.19,2.58-.29,3.91-.29Z" />
+-    <path
+-        android:pathData="M54,28c1.33,0,2.63.1,3.91.29,1.49.22,2.69,1.29,3.26,2.68l.99,2.4c.92,2.24,3.23,3.57,5.63,3.25l2.57-.35c1.49-.2,3.01.3,3.95,1.48,1.63,2.03,2.95,4.31,3.92,6.77.55,1.4.22,2.97-.7,4.16l-1.59,2.06c-1.48,1.91-1.48,4.59,0,6.5l1.59,2.06c.92,1.19,1.24,2.76.7,4.16-.96,2.46-2.29,4.74-3.92,6.77-.94,1.17-2.46,1.68-3.95,1.48l-2.57-.35c-2.4-.32-4.71,1.01-5.63,3.25l-.99,2.4c-.57,1.39-1.77,2.46-3.26,2.68-1.27.19-2.58.29-3.91.29s-2.63-.1-3.91-.29c-1.49-.22-2.69-1.29-3.26-2.68l-.99-2.4c-.92-2.24-3.23-3.57-5.63-3.25l-2.57.35c-1.49.2-3.01-.3-3.95-1.48-1.63-2.03-2.95-4.31-3.92-6.77-.55-1.4-.22-2.97.7-4.16l1.59-2.06c1.48-1.91,1.48-4.59,0-6.5l-1.59-2.06c-.92-1.19-1.24-2.76-.7-4.16.96-2.46,2.29-4.74,3.92-6.77.94-1.17,2.46-1.68,3.95-1.48l2.57.35c2.4.32,4.71-1.01,5.63-3.25l.99-2.4c.57-1.39,1.77-2.46,3.26-2.68,1.27-.19,2.58-.29,3.91-.29Z">
+-      <aapt:attr name="android:fillColor">
+-        <gradient
+-            android:startX="54"
+-            android:startY="-11.71"
+-            android:endX="54"
+-            android:endY="82.36"
+-            android:type="linear">
+-          <item android:offset="0.5" android:color="#003a4bdf" />
+-          <item android:offset="1" android:color="#7473fe" />
+-        </gradient>
+-      </aapt:attr>
+-    </path>
+-    <path
+-        android:fillColor="#9dd2ff"
+-        android:fillAlpha="0.85"
+-        android:pathData="M 54 54 m -14.18, 0 a 14.18,14.18 0 1,1 28.36,0 a 14.18,14.18 0 1,1 -28.36,0" />
+-    <path
+-        android:fillColor="#2c3796"
+-        android:pathData="M 54 54 m -7.09, 0 a 7.09,7.09 0 1,1 14.18,0 a 7.09,7.09 0 1,1 -14.18,0" />
+-</vector>
+diff --git a/res/drawable/themed_icon_settings.xml b/res/drawable/themed_icon_settings.xml
+deleted file mode 100644
+index 3353bf6..0000000
+--- a/res/drawable/themed_icon_settings.xml
++++ /dev/null
+@@ -1,25 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-  Copyright (C) 2025 The Android Open Source Project
+-
+-  Licensed under the Apache License, Version 2.0 (the "License");
+-  you may not use this file except in compliance with the License.
+-  You may obtain a copy of the License at
+-
+-       http://www.apache.org/licenses/LICENSE-2.0
+-
+-  Unless required by applicable law or agreed to in writing, software
+-  distributed under the License is distributed on an "AS IS" BASIS,
+-  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-  See the License for the specific language governing permissions and
+-  limitations under the License.
+-  -->
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="@dimen/theme_icon_size"
+-    android:height="@dimen/theme_icon_size"
+-    android:viewportWidth="108"
+-    android:viewportHeight="108">
+-    <path
+-        android:fillColor="@android:color/white"
+-        android:pathData="M75.94,57.25 C74.46,55.34 74.46,52.66 75.94,50.75 L77.53,48.69 C78.45,47.5 78.77,45.93 78.23,44.53 C77.27,42.07 75.94,39.79 74.31,37.76 C73.37,36.59 71.85,36.08 70.36,36.28 L67.79,36.63 C65.39,36.95 63.08,35.62 62.16,33.38 L61.17,30.98 C60.6,29.59 59.4,28.52 57.91,28.3 C56.64,28.11 55.33,28.01 54,28.01 S51.37,28.11 50.09,28.3 C48.6,28.52 47.4,29.59 46.83,30.98 L45.84,33.38 C44.92,35.62 42.61,36.95 40.21,36.63 L37.64,36.28 C36.15,36.08 34.63,36.58 33.69,37.76 C32.06,39.79 30.74,42.07 29.77,44.53 C29.22,45.93 29.55,47.5 30.47,48.69 L32.06,50.75 C33.54,52.66 33.54,55.34 32.06,57.25 L30.47,59.31 C29.55,60.5 29.23,62.07 29.77,63.47 C30.73,65.93 32.06,68.21 33.69,70.24 C34.63,71.41 36.15,71.92 37.64,71.72 L40.21,71.37 C42.61,71.05 44.92,72.38 45.84,74.62 L46.83,77.02 C47.4,78.41 48.6,79.48 50.09,79.7 C51.36,79.89 52.67,79.99 54,79.99 S56.63,79.89 57.91,79.7 C59.4,79.48 60.6,78.41 61.17,77.02 L62.16,74.62 C63.08,72.38 65.39,71.05 67.79,71.37 L70.36,71.72 C71.85,71.92 73.37,71.42 74.31,70.24 C75.94,68.21 77.26,65.93 78.23,63.47 C78.78,62.07 78.45,60.5 77.53,59.31 L75.94,57.25 Z M54,68.18 C46.17,68.18 39.82,61.83 39.82,54 S46.17,39.82 54,39.82 S68.18,46.17 68.18,54 S61.83,68.18 54,68.18 Z M54,46.91 C50.08,46.91 46.91,50.08 46.91,54 S50.08,61.09 54,61.09 S61.09,57.92 61.09,54 S57.92,46.91 54,46.91 Z" />
+-</vector>
+diff --git a/res/layout/evolution_logo.xml b/res/layout/evolution_logo.xml
+index 367c55f..f3a052a 100644
+--- a/res/layout/evolution_logo.xml
++++ b/res/layout/evolution_logo.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!--
+-     SPDX-FileCopyrightText: Evolution X
++     SPDX-FileCopyrightText: HiruOS
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+@@ -11,18 +11,25 @@
+     android:clipChildren="false"
+     android:clipToPadding="false">
+ 
++    <!-- GlowView desenha o wordmark Evolution X; fica oculto no HiruOS
++         (EvolutionLogoAnimator tambem forca GONE). -->
+     <com.android.settings.deviceinfo.firmwareversion.GlowView
+         android:id="@+id/evolution_rgb_glow"
+         android:layout_width="match_parent"
+-        android:layout_height="match_parent" />
++        android:layout_height="match_parent"
++        android:visibility="gone" />
+ 
+-    <ImageView
++    <TextView
+         android:id="@+id/evolution_logo_main"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:layout_gravity="center"
+-        android:scaleType="centerInside"
+-        android:adjustViewBounds="true"
+-        android:src="@drawable/ic_evolution_logo_outline" />
++        android:gravity="center"
++        android:paddingTop="24dp"
++        android:paddingBottom="24dp"
++        android:text="HiruOS"
++        android:textColor="?android:attr/textColorPrimary"
++        android:textSize="56sp"
++        android:textStyle="bold" />
+ 
+ </FrameLayout>
+diff --git a/res/mipmap/ic_launcher_settings.xml b/res/mipmap/ic_launcher_settings.xml
+index 6cda335..40084d5 100644
+--- a/res/mipmap/ic_launcher_settings.xml
++++ b/res/mipmap/ic_launcher_settings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/icon_launcher_setting_color"/>
+-    <foreground android:drawable="@drawable/ic_launcher_settings"/>
+-    <monochrome android:drawable="@drawable/themed_icon_settings"/>
++    <background android:drawable="@drawable/ic_launcher_settings_background" />
++    <foreground android:drawable="@drawable/ic_launcher_settings_foreground" />
++    <monochrome android:drawable="@drawable/ic_launcher_settings_monochrome" />
+ </adaptive-icon>
+diff --git a/res/values-pt-rBR/evolution_strings.xml b/res/values-pt-rBR/evolution_strings.xml
+index d8c0691..d859838 100644
+--- a/res/values-pt-rBR/evolution_strings.xml
++++ b/res/values-pt-rBR/evolution_strings.xml
+@@ -5,7 +5,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Device Info screen. Evolution X legal. -->
+-    <string name="evolution_license_title">Evolution X: informações legais</string>
++    <string name="evolution_license_title">HiruOS legal</string>
+     <!-- Android version screen, build maintainer -->
+     <string name="build_maintainer_label">Mantido por</string>
+     <string name="build_maintainer">Mantenedor da compilação</string>
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 5a8ec1b..ea539f5 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -190,9 +190,9 @@
+     <string name="face_enrolling_close_to_continue">Fold phone during setup</string>
+     <string name="face_enrolling_close_to_continue_description">The phone must be folded to set up or use Face Unlock</string>
+     <string name="face_enrolling_do_it_later">Do it later</string>
+-    <!-- VanadiumOSS Team -->
+-    <string name="vanadium_oss_team_title" translatable="false">VanadiumOSS Team!</string>
+-    <string name="vanadium_oss_team_summary" translatable="false">s-k-y.e &amp;&amp; fwlta</string>
++    <!-- HiruOS devs -->
++    <string name="hiruos_dev_title" translatable="false">Desenvolvedor principal</string>
++    <string name="hiruos_dev_summary" translatable="false">Hirumisu — HiruOS · M</string>
+     <!-- Compilador (autoria Hirumisu) -->
+     <string name="compiler_title" translatable="false">Compilador</string>
+     <string name="compiler_summary" translatable="false">hirumisu_pro_dev</string>
+diff --git a/res/values/colors.xml b/res/values/colors.xml
+index e2c00df..502eb85 100644
+--- a/res/values/colors.xml
++++ b/res/values/colors.xml
+@@ -53,7 +53,7 @@
+ 
+     <!-- Dashboard/homepage icon colors -->
+     <color name="homepage_evolution_foreground">@color/homepage_blue_variant_fg</color>
+-    <color name="homepage_evolution_background">@color/homepage_blue_variant_bg</color>
++    <color name="homepage_evolution_background">#FF7D3CFF</color>
+     <color name="homepage_network_foreground">@color/homepage_blue_variant_fg</color>
+     <color name="homepage_network_background">@color/homepage_blue_variant_bg</color>
+     <color name="homepage_connected_device_foreground">@color/homepage_blue_variant_fg</color>
+@@ -146,7 +146,7 @@
+     <color name="notification_importance_button_unselected">#DADCE0</color>
+ 
+     <!-- launcher icon color -->
+-    <color name="icon_launcher_setting_color">@android:color/white</color>
++    <color name="icon_launcher_setting_color">#FF9A9AA2</color>
+ 
+     <color name="face_enroll_icon_color">#42a5f5</color> <!-- Blue 400 -->
+ 
+diff --git a/res/values/evolution_strings.xml b/res/values/evolution_strings.xml
+index 2fb7ad0..c445bc2 100644
+--- a/res/values/evolution_strings.xml
++++ b/res/values/evolution_strings.xml
+@@ -5,13 +5,13 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Device Info screen. Evolution X legal. -->
+-    <string name="evolution_license_title">Evolution X legal</string>
++    <string name="evolution_license_title">HiruOS legal</string>
+ 
+     <!-- Android version screen, build maintainer -->
+     <string name="build_maintainer_label">Maintained by</string>
+     <string name="build_maintainer">Build maintainer</string>
+     <string name="build_maintainer_summary" translatable="false">Unknown</string>
+-    <string name="build_maintainer_donate_url" translatable="false">https://linktr.ee/joeyhuab</string>
++    <string name="build_maintainer_donate_url" translatable="false">https://github.com/hirumixx3/R8Q_7.4_mainline</string>
+     <string name="maintainer_link_github">GitHub profile</string>
+     <string name="maintainer_link_donate">Donate</string>
+     <string name="maintainer_support">Support</string>
+diff --git a/res/values/preference_purposes.xml b/res/values/preference_purposes.xml
+index e8b6003..29ad6d1 100644
+--- a/res/values/preference_purposes.xml
++++ b/res/values/preference_purposes.xml
+@@ -206,7 +206,7 @@
+     <string name="firmware_version_purpose" translatable="false">Provides information about the device Android version and other firmware components</string>
+     <string name="kernel_version_purpose" translatable="false">The kernel version of the device</string>
+     <string name="module_version_purpose" translatable="false">The date of the last system update</string>
+-    <string name="evolution_logo_purpose" translatable="false">Evolution X logo banner; opens the project website</string>
++    <string name="evolution_logo_purpose" translatable="false">HiruOS logo banner; opens the project website</string>
+     <string name="os_build_number_purpose" translatable="false">The device build number</string>
+     <string name="os_firmware_version_purpose" translatable="false">The Android version name or number</string>
+     <string name="security_key_purpose" translatable="false">The date of the last Android security update</string>
+diff --git a/res/xml/firmware_version.xml b/res/xml/firmware_version.xml
+index 4c44d7b..1716e55 100644
+--- a/res/xml/firmware_version.xml
++++ b/res/xml/firmware_version.xml
+@@ -71,15 +71,13 @@
+         settings:enableCopying="true"
+         settings:controller="com.android.settings.deviceinfo.firmwareversion.SimpleBuildNumberPreferenceController"/>
+ 
+-    <!-- VanadiumOSS Team -->
++    <!-- HiruOS devs: sem link externo -->
+     <Preference
+-        android:key="vanadium_oss_team"
+-        android:title="@string/vanadium_oss_team_title"
+-        android:summary="@string/vanadium_oss_team_summary"
+-        settings:enableCopying="true">
+-        <intent android:action="android.intent.action.VIEW"
+-                android:data="https://gitlab.com/vanadium-oss"/>
+-    </Preference>
++        android:key="hiruos_dev"
++        android:title="@string/hiruos_dev_title"
++        android:summary="@string/hiruos_dev_summary"
++        android:selectable="false"
++        settings:enableCopying="true"/>
+ 
+     <!-- Compilador (autoria Hirumisu) -->
+     <Preference
+diff --git a/res/xml/top_level_settings.xml b/res/xml/top_level_settings.xml
+index 348aa2a..c8fa1ef 100644
+--- a/res/xml/top_level_settings.xml
++++ b/res/xml/top_level_settings.xml
+@@ -32,7 +32,7 @@
+         android:layout="@layout/settingslib_expressive_untitled_preference_category">
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="org.evolution.settings.EvolutionSettings"
+-            android:icon="@drawable/ic_settings_evolution_filled"
++            android:icon="@drawable/ic_hiruos_entry"
+             android:key="top_level_evolver"
+             android:order="-160"
+             android:title="@string/evolver_dashboard_title"
+diff --git a/res/xml/top_level_settings_expressive.xml b/res/xml/top_level_settings_expressive.xml
+index 5b7aad7..dfb5799 100644
+--- a/res/xml/top_level_settings_expressive.xml
++++ b/res/xml/top_level_settings_expressive.xml
+@@ -29,7 +29,7 @@
+         android:key="top_level_evolution_category">
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="org.evolution.settings.EvolutionSettings"
+-            android:icon="@drawable/ic_homepage_evolution"
++            android:icon="@drawable/ic_hiruos_entry"
+             android:key="top_level_evolver"
+             android:order="-160"
+             android:title="@string/evolver_dashboard_title"
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/EvolutionLogoAnimator.java b/src/com/android/settings/deviceinfo/firmwareversion/EvolutionLogoAnimator.java
+index c19e555..450580a 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/EvolutionLogoAnimator.java
++++ b/src/com/android/settings/deviceinfo/firmwareversion/EvolutionLogoAnimator.java
+@@ -6,7 +6,7 @@
+ package com.android.settings.deviceinfo.firmwareversion;
+ 
+ import android.view.View;
+-import android.widget.ImageView;
++import android.widget.TextView;
+ 
+ import com.android.settings.R;
+ 
+@@ -15,15 +15,15 @@ public final class EvolutionLogoAnimator {
+ 
+     public static void bind(View root) {
+         final GlowView  holo = root.findViewById(R.id.evolution_rgb_glow);
+-        final ImageView logo = root.findViewById(R.id.evolution_logo_main);
++        final TextView logo = root.findViewById(R.id.evolution_logo_main);
+ 
+         if (holo == null) return;
+ 
+-        // GlowView draws the whole animated wordmark itself. The ImageView only
+-        // stays around to reserve the same space, so keep it laid out but hidden.
++        // HiruOS: GlowView desenha o wordmark Evolution X, entao fica oculta;
++        // o TextView "HiruOS" do layout e o logo visivel.
+         if (logo != null) {
+-            logo.setVisibility(View.INVISIBLE);
++            logo.setVisibility(View.VISIBLE);
+         }
+-        holo.setVisibility(View.VISIBLE);
++        holo.setVisibility(View.GONE);
+     }
+ }
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/EvolutionXLogoPreference.kt b/src/com/android/settings/deviceinfo/firmwareversion/EvolutionXLogoPreference.kt
+index 02f3104..2b9cd2f 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/EvolutionXLogoPreference.kt
++++ b/src/com/android/settings/deviceinfo/firmwareversion/EvolutionXLogoPreference.kt
+@@ -59,6 +59,6 @@ class EvolutionXLogoPreference :
+     companion object {
+         const val KEY = "evolution_logo"
+         private const val TAG = "EvolutionXLogoPref"
+-        private const val WEBSITE_URL = "https://evolution-x.org/"
++        private const val WEBSITE_URL = "https://github.com/hirumixx3/R8Q_7.4_mainline"
+     }
+ }
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionScreen.kt b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionScreen.kt
+index 5bf1b7d..0bc6095 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionScreen.kt
++++ b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionScreen.kt
+@@ -81,7 +81,7 @@ open class FirmwareVersionScreen : PreferenceScreenMixin, PreferenceSummaryProvi
+             +KernelVersionPreference()
+             +LineageBuildDatePreference()
+             +SimpleBuildNumberPreference()
+-            +VanadiumOssPreference()
++            +HiruOsDevPreference()
+         }
+ 
+     companion object {
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/VanadiumOssPreference.kt b/src/com/android/settings/deviceinfo/firmwareversion/VanadiumOssPreference.kt
+deleted file mode 100644
+index 37761fa..0000000
+--- a/src/com/android/settings/deviceinfo/firmwareversion/VanadiumOssPreference.kt
++++ /dev/null
+@@ -1,40 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package com.android.settings.deviceinfo.firmwareversion
+-
+-import android.content.Context
+-import android.content.Intent
+-import android.net.Uri
+-import androidx.preference.Preference
+-import com.android.settings.R
+-import com.android.settingslib.metadata.PreferenceMetadata
+-import com.android.settingslib.metadata.PreferenceSummaryProvider
+-import com.android.settingslib.preference.PreferenceBinding
+-
+-class VanadiumOssPreference :
+-    PreferenceMetadata, PreferenceSummaryProvider, PreferenceBinding {
+-
+-    override val key: String
+-        get() = "vanadium_oss_team"
+-
+-    override val purpose: Int
+-        get() = R.string.os_firmware_version_purpose
+-
+-    override val title: Int
+-        get() = R.string.vanadium_oss_team_title
+-
+-    override fun getSummary(context: Context): CharSequence =
+-        context.getString(R.string.vanadium_oss_team_summary)
+-
+-    override fun intent(context: Context): Intent? =
+-        Intent(Intent.ACTION_VIEW)
+-            .setData(Uri.parse("https://gitlab.com/vanadium-oss"))
+-
+-    override fun bind(preference: Preference, metadata: PreferenceMetadata) {
+-        super.bind(preference, metadata)
+-        preference.isCopyingEnabled = true
+-    }
+-}
+diff --git a/src/com/android/settings/deviceinfo/hardwareinfo/ModelPageController.java b/src/com/android/settings/deviceinfo/hardwareinfo/ModelPageController.java
+index 6e7e214..53b1d25 100644
+--- a/src/com/android/settings/deviceinfo/hardwareinfo/ModelPageController.java
++++ b/src/com/android/settings/deviceinfo/hardwareinfo/ModelPageController.java
+@@ -192,7 +192,7 @@ public class ModelPageController extends BasePreferenceController {
+ 
+     private boolean isOfficialBuild() {
+         return "Official".equalsIgnoreCase(
+-                SystemProperties.get("ro.evolution.build.type", ""));
++                SystemProperties.get("ro.hiruos.build.type", ""));
+     }
+ 
+     // -------------------------------------------------------------------------
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/HiruOsDevPreference.kt b/src/com/android/settings/deviceinfo/firmwareversion/HiruOsDevPreference.kt
+new file mode 100644
+index 0000000..a3b0e47
+--- /dev/null
++++ b/src/com/android/settings/deviceinfo/firmwareversion/HiruOsDevPreference.kt
+@@ -0,0 +1,36 @@
++/*
++ * Copyright (C) 2026 Hirumisu — HiruOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.deviceinfo.firmwareversion
++
++import android.content.Context
++import androidx.preference.Preference
++import com.android.settings.R
++import com.android.settingslib.metadata.PreferenceMetadata
++import com.android.settingslib.metadata.PreferenceSummaryProvider
++import com.android.settingslib.preference.PreferenceBinding
++
++/** Desenvolvedores da HiruOS na aba Sobre: sem link externo. */
++class HiruOsDevPreference :
++    PreferenceMetadata, PreferenceSummaryProvider, PreferenceBinding {
++
++    override val key: String
++        get() = "hiruos_dev"
++
++    override val purpose: Int
++        get() = R.string.os_firmware_version_purpose
++
++    override val title: Int
++        get() = R.string.hiruos_dev_title
++
++    override fun getSummary(context: Context): CharSequence =
++        context.getString(R.string.hiruos_dev_summary)
++
++    override fun bind(preference: Preference, metadata: PreferenceMetadata) {
++        super.bind(preference, metadata)
++        preference.isCopyingEnabled = true
++        preference.isSelectable = false
++    }
++}

@@ -1,0 +1,12 @@
+snapshot_utc: 2026-12-22T01:02:13Z
+tree: ~/evox_r8q (Evolution X 17 / lineage-24.0 base, HiruOS 1.5 in vendor/lineage config/version.mk)
+manifest_repo: https://github.com/Evolution-X/manifest.git @ 201768fd6815932e6cbbf401733359b3c0291e47
+projects_total: 1264
+projects_dirty: 28
+build_state_at_snapshot:
+  219721       13:21 11.3 /opt/ninja -d keepdepfile -d keeprsp -d stats --frontend_file out/.ninja_fifo -o usesphonyoutputs=yes -w dupbuild=err -w missingdepfile=err -j 1200 -w missingoutfile=err evolution -f out/combined-lineage_r8q.ninja -o usesninjalogasweightlist=yes -l 440
+  1974597       06:48  0.0 /bin/sh -c /bin/bash -c "PATH=out/host/linux-x86/bin/:system/extras/ext4_utils/:out/host/linux-x86/bin/:\$PATH out/host/linux-x86/bin/ota_from_target_files --verbose --path out/host/linux-x86 --backup=true   -k build/make/target/product/security/testkey --output_metadata_pat
+  1974600       06:48 64.9 out/host/linux-x86/bin/ota_from_target_files --verbose --path out/host/linux-x86 --backup=true -k build/make/target/product/security/testkey --output_metadata_path out/target/product/r8q/ota_metadata out/target/product/r8q/obj/PACKAGING/target_files_intermediates/lineage_r8q
+  3540977       18:14  0.0 /bin/bash /serverhive4/hirumisu2301/hiruos15_build.sh
+  3629235       18:05  1.2 /serverhive4/hirumisu2301/evox_r8q/out/soong_ui --build-mode --all-modules --dir=/serverhive4/hirumisu2301/evox_r8q evolution -j8
+note: snapshot taken read-only while HiruOS 1.5 build was running in parallel; source files could still change after this timestamp if the other agent edits them. out/ not included.

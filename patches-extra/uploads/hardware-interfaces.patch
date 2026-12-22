@@ -1,0 +1,94 @@
+From 0e8e0408b886f975da6bf1a75d6e3eb01461d617 Mon Sep 17 00:00:00 2001
+From: a <a>
+Date: Sat, 19 Dec 2026 19:39:14 +0000
+Subject: [PATCH] interfaces: ajustes fingerprint/HAL r8q (Hirumisu)
+
+---
+ .../include/effectFactory-impl/EffectConfig.h | 14 ++++++----
+ .../effectFactory-impl/EffectFactory.h        | 28 -------------------
+ 2 files changed, 8 insertions(+), 34 deletions(-)
+
+diff --git a/audio/aidl/default/include/effectFactory-impl/EffectConfig.h b/audio/aidl/default/include/effectFactory-impl/EffectConfig.h
+index 42d3786..e0e880c 100644
+--- a/audio/aidl/default/include/effectFactory-impl/EffectConfig.h
++++ b/audio/aidl/default/include/effectFactory-impl/EffectConfig.h
+@@ -24,6 +24,8 @@
+ #include <vector>
+ 
+ #include <cutils/properties.h>
++#include <system/audio_effect.h>
++#include <system/audio_effects/effect_uuid.h>
+ #include <tinyxml2.h>
+ 
+ #include <aidl/android/hardware/audio/effect/Processing.h>
+@@ -31,8 +33,8 @@
+ 
+ namespace aidl::android::hardware::audio::effect {
+ 
+-static inline AudioUuid effectUuidToAidl(const effect_uuid_t& u) {
+-    AudioUuid aidlUuid;
++static inline ::aidl::android::media::audio::common::AudioUuid effectUuidToAidl(const effect_uuid_t& u) {
++    ::aidl::android::media::audio::common::AudioUuid aidlUuid;
+     aidlUuid.timeLow = static_cast<int32_t>(u.timeLow);
+     aidlUuid.timeMid = static_cast<int32_t>(u.timeMid);
+     aidlUuid.timeHiAndVersion = static_cast<int32_t>(u.timeHiAndVersion);
+@@ -49,13 +51,13 @@ static const effect_uuid_t kAxionFxImplUuid = {
+     0xf35cb927, 0xa887, 0x4f3d, 0x847f, {0x77, 0x06, 0x34, 0x48, 0x6d, 0x53}
+ };
+ 
+-const AudioUuid& getEffectTypeUuidAxionFx() {
+-    static const AudioUuid uuid = effectUuidToAidl(kAxionFxTypeUuid);
++inline const ::aidl::android::media::audio::common::AudioUuid& getEffectTypeUuidAxionFx() {
++    static const ::aidl::android::media::audio::common::AudioUuid uuid = effectUuidToAidl(kAxionFxTypeUuid);
+     return uuid;
+ }
+ 
+-const AudioUuid& getEffectImplUuidAxionFx() {
+-    static const AudioUuid uuid = effectUuidToAidl(kAxionFxImplUuid);
++inline const ::aidl::android::media::audio::common::AudioUuid& getEffectImplUuidAxionFx() {
++    static const ::aidl::android::media::audio::common::AudioUuid uuid = effectUuidToAidl(kAxionFxImplUuid);
+     return uuid;
+ }
+ 
+diff --git a/audio/aidl/default/include/effectFactory-impl/EffectFactory.h b/audio/aidl/default/include/effectFactory-impl/EffectFactory.h
+index a935819..c97c8df 100644
+--- a/audio/aidl/default/include/effectFactory-impl/EffectFactory.h
++++ b/audio/aidl/default/include/effectFactory-impl/EffectFactory.h
+@@ -29,34 +29,6 @@
+ 
+ namespace aidl::android::hardware::audio::effect {
+ 
+-        static inline AudioUuid effectUuidToAidl(const effect_uuid_t& u) {
+-    AudioUuid aidlUuid;
+-    aidlUuid.timeLow = static_cast<int32_t>(u.timeLow);
+-    aidlUuid.timeMid = static_cast<int32_t>(u.timeMid);
+-    aidlUuid.timeHiAndVersion = static_cast<int32_t>(u.timeHiAndVersion);
+-    aidlUuid.clockSeq = static_cast<int32_t>(u.clockSeq);
+-    aidlUuid.node.assign(u.node, u.node + 6);
+-    return aidlUuid;
+-}
+-
+-static const effect_uuid_t kAxionFxTypeUuid = {
+-    0x5867be72, 0x4060, 0x4c55, 0xa378, {0xc1, 0xcd, 0xef, 0x3e, 0x13, 0x53}
+-};
+-
+-static const effect_uuid_t kAxionFxImplUuid = {
+-    0xf35cb927, 0xa887, 0x4f3d, 0x847f, {0x77, 0x06, 0x34, 0x48, 0x6d, 0x53}
+-};
+-
+-const AudioUuid& getEffectTypeUuidAxionFx() {
+-    static const AudioUuid uuid = effectUuidToAidl(kAxionFxTypeUuid);
+-    return uuid;
+-}
+-
+-const AudioUuid& getEffectImplUuidAxionFx() {
+-    static const AudioUuid uuid = effectUuidToAidl(kAxionFxImplUuid);
+-    return uuid;
+-}
+-
+ class Factory : public BnFactory {
+   public:
+     explicit Factory(const std::string& file);
+-- 
+2.43.0
+

@@ -1,0 +1,30 @@
+# Dirty projects at snapshot 2026-12-22T01:02:13Z: 28 of 1264
+# path<TAB>base_HEAD<TAB>dirty_entries<TAB>untracked_text_files_in_patch<TAB>patch_bytes
+build/make	75f33f854b8f750c46b5fd666457cea5c3636a65	18	0	214
+device/samsung/r8q	7ef03ed1197a932ecb0c11924ceae2766552d137	9	2	16219
+frameworks/base	0b004afd2a8b1bd1c5bd706f70c08ae76c29ff42	10	1	101091
+hardware/libhardware	d7f13275b6a210f56110b46609a2e83b2feccd99	1	0	619
+kernel/samsung/sm8250	9ac73d6d2540da4708564b26e6e8a800136523e4	5	0	1305
+lineage-sdk	f84436d3e8734fc491f44e75de1e013b8445f5fd	2	0	2363
+packages/apps/Aperture	2bf238880353b71c4da334e62202afd793005c4d	6	0	6280
+packages/apps/Contacts	117939bb307da6953448ee26d08f65a2526862c9	7	0	5334
+packages/apps/DeskClock	f2a918d77ff90be2c18c4dfed8c09ab1b12781fb	8	0	13596
+packages/apps/Dialer	2ef6b575d85f33217522b6eac1c71ce9c6bba126	5	0	6714
+packages/apps/DocumentsUI	5ca1f8493f546a5ead58eae4d364375bb3abac70	5	0	4509
+packages/apps/Etar	230b44e20c650e16312e680e68e5b2fd02822b64	172	0	208494
+packages/apps/Evolver	a57a20875dab88ec8aeec9730d40964a1ee6c6e7	20	3	46775
+packages/apps/ExactCalculator	a1a30f2f2e40eb234b8ad50fda3d44ca69459c4a	5	0	6972
+packages/apps/Gallery2	73803da5c066e0d6f67319d28087c965234b7850	8	0	9178
+packages/apps/GameSpace	1e3a16110cde9fcfe1b2ae666238c6569bcbc132	4	0	4278
+packages/apps/Glimpse	389b8758e58d0b259ef7da73367863815e3f5ce4	4	0	4601
+packages/apps/Jelly	25e3c9a1e8f697f1658a216dfb6999f4ea279cd8	5	0	5512
+packages/apps/Launcher3	e8af433fa8f0dcfeb01d304e827dd3f5d990d5d1	5	0	3650
+packages/apps/Messaging	fdd09215cc9fde3d3d380c92797a9ab6895cc29f	7	0	5242
+packages/apps/Recorder	28c19e7e57839cb28c924b2bea9f34846966e6ca	4	0	4060
+packages/apps/Settings	9d21c1c6a73c4904f0074601772f60c42158edb2	25	1	23056
+packages/apps/ThemeStore	c5244a451b35110d3b539488b51d6d5bbd5ac35c	3	1	1218
+packages/apps/Updater	85403ae2b87b750790907d1cd105616444ec651e	4	0	3741
+vendor/extras	8e5e5df984aa64bd24dedfdb4d41d74707de731d	1	0	4277
+vendor/gms	ed53cf56c12783c31cf3f435458e6541389a26bb	15	12	13411
+vendor/lineage	721ae692da3a45d996f0d0a388a07d40d0756d20	12	0	7622
+vendor/pixel-style	3e1be64f0fdad3b05e268219b806c9ffbfcca8f2	2	0	3578

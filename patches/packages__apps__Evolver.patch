@@ -1,0 +1,831 @@
+# HiruOS patch: packages/apps/Evolver
+# base HEAD: a57a20875dab88ec8aeec9730d40964a1ee6c6e7
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/res/drawable/ic_evolver_about.xml b/res/drawable/ic_evolver_about.xml
+deleted file mode 100644
+index 12612be..0000000
+--- a/res/drawable/ic_evolver_about.xml
++++ /dev/null
+@@ -1,22 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     Copyright (C) 2019-2025 The Evolution X Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-
+-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-
+-    <item>
+-        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
+-            android:width="@dimen/dashboard_tile_image_size"
+-            android:height="@dimen/dashboard_tile_image_size"
+-            android:color="@color/homepage_blue_variant_bg" />
+-    </item>
+-
+-    <item
+-        android:width="@dimen/dashboard_tile_foreground_image_size"
+-        android:height="@dimen/dashboard_tile_foreground_image_size"
+-        android:start="@dimen/dashboard_tile_foreground_image_inset"
+-        android:top="@dimen/dashboard_tile_foreground_image_inset"
+-        android:drawable="@drawable/ic_about_expressive" />
+-</layer-list>
+diff --git a/res/layout/qs_panel_style_thumbs.xml b/res/layout/qs_panel_style_thumbs.xml
+index d104d2a..acf9816 100644
+--- a/res/layout/qs_panel_style_thumbs.xml
++++ b/res/layout/qs_panel_style_thumbs.xml
+@@ -129,6 +129,19 @@
+                 android:id="@+id/qs_style_thumb_oneui_title"
+                 style="@style/QsStylePreviewThumbTitle"
+                 android:text="@string/qs_panel_style_oneui" />
++        <LinearLayout
++            style="@style/QsStylePreviewThumbItem">
++
++            <org.evolution.settings.fragments.quicksettings.QsStylePreviewView
++                android:id="@+id/qs_style_thumb_ios"
++                style="@style/QsStylePreviewThumb" />
++
++            <TextView
++                android:id="@+id/qs_style_thumb_ios_title"
++                style="@style/QsStylePreviewThumbTitle"
++                android:text="@string/qs_panel_style_ios" />
++        </LinearLayout>
++
+         </LinearLayout>
+     </LinearLayout>
+-</LinearLayout>
++</LinearLayout>
+\ No newline at end of file
+diff --git a/res/values-pt-rBR/evolution_strings.xml b/res/values-pt-rBR/evolution_strings.xml
+index 9bb2a4e..213a8de 100644
+--- a/res/values-pt-rBR/evolution_strings.xml
++++ b/res/values-pt-rBR/evolution_strings.xml
+@@ -5,7 +5,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Evolver -->
+-    <string name="evolver_dashboard_title">The Evolver</string>
++    <string name="evolver_dashboard_title">HiruOS</string>
+     <string name="evolver_dashboard_summary">Pixel no coração. Feito do seu jeito</string>
+     <!-- Categories -->
+     <string name="themes_title">Temas</string>
+@@ -21,7 +21,7 @@
+     <string name="power_menu_summary">Ações, tela de bloqueio</string>
+     <string name="miscellaneous_title">Diversos</string>
+     <string name="miscellaneous_summary">Central de falsificação, opções do desenvolvedor</string>
+-    <string name="about_title">Evolution X</string>
++    <string name="about_title">HiruOS</string>
+     <string name="about_summary">Sobre a nossa ROM</string>
+     <string name="gestures_category_title">Gestos</string>
+     <!-- Reorganized categories -->
+@@ -496,7 +496,7 @@
+     <string name="status_bar_logo_position_right">Direita</string>
+     <string name="status_bar_logo_style_title">Estilo do logo</string>
+     <string name="status_bar_logo_style_summary">Selecionar um logo personalizado para mostrar</string>
+-    <string name="status_bar_logo_style_evolution">Evolution X</string>
++    <string name="status_bar_logo_style_evolution">HiruOS</string>
+     <string name="status_bar_logo_style_android">Android</string>
+     <string name="status_bar_logo_style_adidas">Adidas</string>
+     <string name="status_bar_logo_style_alien">Alienígena</string>
+@@ -1244,7 +1244,7 @@
+     <string name="ts_verification_leaf_count">%1$d folha(s)</string>
+     <string name="ts_verification_skip_count">%1$d pulado(s)</string>
+     <string name="ts_fetch_keybox">Buscar a última keybox</string>
+-    <string name="ts_fetch_keybox_summary">Baixar a keybox dos servidores da Evolution X</string>
++    <string name="ts_fetch_keybox_summary">Baixar a keybox dos servidores do HiruOS</string>
+     <string name="ts_fetch_keybox_fetching">Buscando keybox…</string>
+     <string name="ts_fetch_keybox_success">Última keybox obtida com sucesso</string>
+     <string name="ts_fetch_keybox_failed">Falha na busca: %s</string>
+@@ -1260,7 +1260,7 @@
+     <string name="ts_expiring_soon_message">O certificado desta keybox expira em %1$s. Atualmente ainda passa na verificação de integridade, mas deixará de funcionar após expirar. Substituir agora pela keybox mais recente?</string>
+     <string name="ts_expiry_unknown">data de validade desconhecida</string>
+     <string name="ts_untrusted_root_title">Raiz de keybox não reconhecida</string>
+-    <string name="ts_untrusted_root_message">Esta keybox possui uma cadeia de certificados com raiz em uma autoridade não reconhecida pela Evolution X. Ela ainda pode passar no teste de Integridade Forte em alguns dispositivos. Deseja mantê-la instalada ou substituí-la pela última keybox?</string>
++    <string name="ts_untrusted_root_message">Esta keybox possui uma cadeia de certificados com raiz em uma autoridade não reconhecida pelo HiruOS. Ela ainda pode passar no teste de Integridade Forte em alguns dispositivos. Deseja mantê-la instalada ou substituí-la pela última keybox?</string>
+     <string name="ts_untrusted_root_keep">Manter</string>
+     <string name="ts_untrusted_root_replace">Substituir</string>
+     <!-- Revocation status -->
+@@ -1519,13 +1519,13 @@
+         <item quantity="other">Foram substituídas %1$d fontes de emoji nos dados dos apps. Os apps que usam emoji baixáveis agora voltam a usar os emoji do sistema.</item>
+     </plurals>
+     <!-- About -->
+-    <string name="about_info">A Evolution X é uma ROM Android personalizada que visa replicar a experiência do Google Pixel com personalização adicional. Baseada no projeto LineageOS.</string>
++    <string name="about_info">HiruOS é uma ROM Android personalizada do Hirumisu, baseada em Android e no projeto LineageOS, feita para o Galaxy S20 FE (r8q).</string>
+     <string name="about_website_title">Site</string>
+     <string name="about_website_summary">Visite nosso site para atualizações</string>
+     <string name="about_x_summary">Acompanhe nossas novidades no X</string>
+     <string name="about_discord_summary">Converse conosco no Discord</string>
+     <string name="about_github_summary">Navegue pelo nosso código no GitHub</string>
+-    <string name="about_founders_title">Fundadores</string>
++    <string name="about_founders_title">Desenvolvedor principal</string>
+     <string name="about_team_members_title">Membros da equipe</string>
+     <string name="about_remembering_title">Em memória</string>
+     <string name="about_current_maintainers_title">Mantenedores atuais</string>
+@@ -1667,7 +1667,7 @@
+     <string name="emoji_delete_download">Excluir download</string>
+     <string name="emoji_catalog_error">Não foi possível carregar os estilos de emoji on-line. Verifique sua conexão.</string>
+     <string name="emoji_catalog_retry">Tentar novamente</string>
+-    <string name="emoji_picker_footer">Os estilos de emoji são baixados do repositório de temas da Evolution X e mantidos no dispositivo, para você alternar entre eles sem baixar novamente. Você também pode adicionar sua própria fonte de emoji .ttf de até 128 MB, por exemplo, de um módulo Magisk de emoji (system/fonts/NotoColorEmoji.ttf). Qualquer emoji que uma fonte não tenha continua vindo dos emoji do sistema.</string>
++    <string name="emoji_picker_footer">Os estilos de emoji são baixados do repositório de temas do HiruOS e mantidos no dispositivo, para você alternar entre eles sem baixar novamente. Você também pode adicionar sua própria fonte de emoji .ttf de até 128 MB, por exemplo, de um módulo Magisk de emoji (system/fonts/NotoColorEmoji.ttf). Qualquer emoji que uma fonte não tenha continua vindo dos emoji do sistema.</string>
+     <string name="font_picker_footer">Os estilos de fonte fornecidos pelo sistema aparecem primeiro. Para usar a sua, toque em Adicionar fonte e escolha um arquivo .ttf ou .otf de até 64 MB, ou baixe uma do Google Fonts. Uma fonte personalizada é usada em todos os textos do sistema e dos apps que usam as fontes padrão da interface, e é necessário reiniciar para aplicá-la em todos os lugares.</string>
+     <string name="online_fonts_footer">As fontes vêm do Google Fonts e são de uso gratuito. Toque em uma para baixá-la e visualizá-la, escolha outro estilo nos chips e toque em Aplicar. Apenas o estilo escolhido é instalado, e é necessário reiniciar para aplicá-lo em todos os lugares.</string>
+     <string name="emoji_error_download">Não foi possível baixar a fonte de emoji. Verifique sua conexão e tente novamente.</string>
+diff --git a/res/values/evolution_arrays.xml b/res/values/evolution_arrays.xml
+index 1ccc341..cd328a1 100644
+--- a/res/values/evolution_arrays.xml
++++ b/res/values/evolution_arrays.xml
+@@ -103,7 +103,7 @@
+ 
+     <!-- Themes/Boot animation -->
+    <string-array name="themes_boot_animation_entries">
+-        <item>Evolution X</item>
++        <item>HiruOS</item>
+         <item>AOKP</item>
+         <item>CyanogenMod</item>
+         <item>ctOS</item>
+@@ -111,8 +111,8 @@
+         <item>Dirty Unicorns</item>
+         <item>Google</item>
+         <item>PAC-ROM</item>
+-        <item>Prism (Evolution X)</item>
+-        <item>Dynamic Prism (Evolution X)</item>
++        <item>HiruOS Prism</item>
++        <item>HiruOS Neon</item>
+         <item>Resurrection Remix</item>
+         <item>SlimRoms</item>
+         <item>Valorant</item>
+@@ -1029,6 +1029,7 @@
+         <item>5</item>
+         <item>6</item>
+         <item>7</item>
++        <item>8</item>
+     </string-array>
+ 
+     <!-- Plug-in charging animation -->
+@@ -1164,6 +1165,7 @@
+         <item>@string/qs_panel_style_myui</item>
+         <item>@string/qs_panel_style_harmony</item>
+         <item>@string/qs_panel_style_oneui</item>
++        <item>@string/qs_panel_style_ios</item>
+     </string-array>
+ 
+     <string-array name="qs_panel_style_values" translatable="false">
+@@ -1175,6 +1177,7 @@
+         <item>5</item>
+         <item>6</item>
+         <item>7</item>
++        <item>8</item>
+     </string-array>
+ 
+     <string-array name="qs_remix_style_entries" translatable="false">
+diff --git a/res/values/evolution_strings.xml b/res/values/evolution_strings.xml
+index a7b0f9c..bc641aa 100644
+--- a/res/values/evolution_strings.xml
++++ b/res/values/evolution_strings.xml
+@@ -5,7 +5,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Evolver -->
+-    <string name="evolver_dashboard_title">The Evolver</string>
++    <string name="evolver_dashboard_title">HiruOS</string>
+     <string name="evolver_dashboard_summary">Pixel at heart. Yours by design</string>
+ 
+     <!-- Categories -->
+@@ -22,7 +22,7 @@
+     <string name="power_menu_summary">Actions, lock screen</string>
+     <string name="miscellaneous_title">Miscellaneous</string>
+     <string name="miscellaneous_summary">Spoofing hub, developer options</string>
+-    <string name="about_title">Evolution X</string>
++    <string name="about_title">HiruOS</string>
+     <string name="about_summary">About our ROM</string>
+     <string name="gestures_category_title">Gestures</string>
+ 
+@@ -548,7 +548,7 @@
+     <string name="status_bar_logo_position_right">Right</string>
+     <string name="status_bar_logo_style_title">Logo style</string>
+     <string name="status_bar_logo_style_summary">Select a custom logo to display</string>
+-    <string name="status_bar_logo_style_evolution">Evolution X</string>
++    <string name="status_bar_logo_style_evolution">HiruOS</string>
+     <string name="status_bar_logo_style_android">Android</string>
+     <string name="status_bar_logo_style_adidas">Adidas</string>
+     <string name="status_bar_logo_style_alien">Alien</string>
+@@ -836,6 +836,7 @@
+     <string name="qs_panel_style_myui" translatable="false">MyUI</string>
+     <string name="qs_panel_style_harmony" translatable="false">Harmony</string>
+     <string name="qs_panel_style_oneui" translatable="false">One UI</string>
++    <string name="qs_panel_style_ios" translatable="false">iOS Control Center (HiruOS)</string>
+     <string name="qs_remix_style_title">Remix style</string>
+     <string name="qs_remix_style_stock" translatable="false">Stock</string>
+     <string name="qs_remix_style_remix" translatable="false">Remix</string>
+@@ -1343,7 +1344,7 @@
+     <string name="ts_verification_leaf_count">%1$d leaf</string>
+     <string name="ts_verification_skip_count">%1$d skip</string>
+     <string name="ts_fetch_keybox">Fetch latest keybox</string>
+-    <string name="ts_fetch_keybox_summary">Download keybox from Evolution X servers</string>
++    <string name="ts_fetch_keybox_summary">Download keybox from HiruOS servers</string>
+     <string name="ts_fetch_keybox_fetching">Fetching keybox…</string>
+     <string name="ts_fetch_keybox_success">Latest keybox fetched successfully</string>
+     <string name="ts_fetch_keybox_failed">Fetch failed: %s</string>
+@@ -1360,7 +1361,7 @@
+     <string name="ts_expiring_soon_message">This keybox\'s certificate expires on %1$s. It currently passes integrity but will stop working after expiry. Replace it now with the latest keybox?</string>
+     <string name="ts_expiry_unknown">unknown expiry</string>
+     <string name="ts_untrusted_root_title">Unrecognized keybox root</string>
+-    <string name="ts_untrusted_root_message">This keybox has a certificate chain rooted at an authority not recognized by Evolution X. It may still pass Strong Integrity on some devices. Keep it installed or replace it with the latest keybox?</string>
++    <string name="ts_untrusted_root_message">This keybox has a certificate chain rooted at an authority not recognized by HiruOS. It may still pass Strong Integrity on some devices. Keep it installed or replace it with the latest keybox?</string>
+     <string name="ts_untrusted_root_keep">Keep</string>
+     <string name="ts_untrusted_root_replace">Replace</string>
+ 
+@@ -1634,7 +1635,7 @@
+     <string name="theme_customization_icon_pack_summary">Set custom icon pack style</string>
+ 
+     <!-- About -->
+-    <string name="about_info">Evolution X is a custom Android ROM that aims to replicate the Google Pixel experience with added customization. Based on the LineageOS Project.</string>
++    <string name="about_info">HiruOS is a custom Android ROM by Hirumisu, based on Android and the LineageOS Project, made for the Galaxy S20 FE (r8q).</string>
+     <string name="about_website_title">Website</string>
+     <string name="about_website_summary">Visit our site for updates</string>
+     <string name="about_x_title" translatable="false">X</string>
+@@ -1643,19 +1644,15 @@
+     <string name="about_discord_summary">Chat with us on Discord</string>
+     <string name="about_github_title" translatable="false">GitHub</string>
+     <string name="about_github_summary">Browse our code on GitHub</string>
+-    <string name="about_founders_title">Founders</string>
++    <string name="about_founders_title">Desenvolvedor principal</string>
+     <string name="about_team_members_title">Team members</string>
+     <string name="about_remembering_title">Remembering</string>
+-    <string name="about_founder_1_title" translatable="false">Joey</string>
+-    <string name="about_founder_1_summary" translatable="false">Founder / Lead Developer</string>
++    <string name="about_founder_1_title" translatable="false">Hirumisu</string>
++    <string name="about_founder_1_summary" translatable="false">Dev principal — criador do HiruOS</string>
+     <string name="about_founder_3_title" translatable="false">Akito Mizukito</string>
+     <string name="about_founder_3_summary" translatable="false">Co-founder / Project Manager</string>
+-    <string name="about_member_1_title" translatable="false">TechPanelGM</string>
+-    <string name="about_member_1_summary" translatable="false">Project Manager / Maintainer</string>
+-    <string name="about_member_2_title" translatable="false">Aidan Warner</string>
+-    <string name="about_member_2_summary" translatable="false">Infrastructure Manager</string>
+-    <string name="about_member_3_title" translatable="false">Onelots</string>
+-    <string name="about_member_3_summary" translatable="false">Maintainer relations / Maintainer</string>
++    <string name="about_member_3_title" translatable="false">M</string>
++    <string name="about_member_3_summary" translatable="false">Equipe HiruOS</string>
+     <string name="about_member_4_title" translatable="false">Manidweep</string>
+     <string name="about_member_4_summary" translatable="false">Maintainer relations / Maintainer</string>
+     <string name="about_member_5_title" translatable="false">Apelete Seketeli</string>
+@@ -1813,7 +1810,7 @@
+     <string name="emoji_delete_download">Delete download</string>
+     <string name="emoji_catalog_error">Couldn\'t load the online emoji styles. Check your connection.</string>
+     <string name="emoji_catalog_retry">Retry</string>
+-    <string name="emoji_picker_footer">Emoji styles are downloaded from Evolution X\'s theme repository and kept on the device, so you can switch between them without downloading again. You can also add your own .ttf emoji font of up to 128 MB, for example from an emoji Magisk module (system/fonts/NotoColorEmoji.ttf). Any emoji a font lacks still come from the system emoji.</string>
++    <string name="emoji_picker_footer">Emoji styles are downloaded from HiruOS\'s theme repository and kept on the device, so you can switch between them without downloading again. You can also add your own .ttf emoji font of up to 128 MB, for example from an emoji Magisk module (system/fonts/NotoColorEmoji.ttf). Any emoji a font lacks still come from the system emoji.</string>
+     <string name="font_picker_footer">Font styles provided by the system are listed first. To use your own, tap Add font and choose a .ttf or .otf file of up to 64 MB, or download one from Google Fonts. A custom font is used for all system and app text that uses the standard UI fonts, and a reboot is needed to apply it everywhere.</string>
+     <string name="online_fonts_footer">Fonts come from Google Fonts and are free to use. Tap one to download and preview it, pick another style with the chips, then tap Apply. Only the chosen style is installed, and a reboot is needed to apply it everywhere.</string>
+     <string name="emoji_error_download">Couldn\'t download the emoji font. Check your connection and try again.</string>
+diff --git a/res/xml/evolution_settings_about.xml b/res/xml/evolution_settings_about.xml
+index b1d9e4d..00c0a34 100644
+--- a/res/xml/evolution_settings_about.xml
++++ b/res/xml/evolution_settings_about.xml
+@@ -8,7 +8,7 @@
+     xmlns:settings="http://schemas.android.com/apk/res/com.android.settings"
+     android:title="@string/about_title">
+ 
+-    <!-- Evolution X logo -->
++    <!-- HiruOS logo -->
+     <com.android.settingslib.widget.LayoutPreference
+         android:key="evolution_logo"
+         android:layout="@layout/evolution_logo"
+@@ -40,7 +40,7 @@
+             android:icon="@drawable/ic_evolver_about">
+             <intent
+                 android:action="android.intent.action.VIEW"
+-                android:data="https://evolution-x.org" />
++                android:data="https://github.com/hirumixx3/R8Q_7.4_mainline" />
+         </Preference>
+ 
+         <!-- Github -->
+@@ -51,30 +51,10 @@
+             android:icon="@drawable/ic_about_github">
+             <intent
+                 android:action="android.intent.action.VIEW"
+-                android:data="https://github.com/Evolution-X" />
++                android:data="https://github.com/hirumixx3/R8Q_7.4_mainline" />
+         </Preference>
+ 
+-        <!-- Discord -->
+-        <Preference
+-            android:key="about_discord"
+-            android:title="@string/about_discord_title"
+-            android:summary="@string/about_discord_summary"
+-            android:icon="@drawable/ic_about_discord">
+-            <intent
+-                android:action="android.intent.action.VIEW"
+-                android:data="https://discord.gg/3qbSZHx" />
+-        </Preference>
+ 
+-        <!-- X -->
+-        <Preference
+-            android:key="about_x"
+-            android:title="@string/about_x_title"
+-            android:summary="@string/about_x_summary"
+-            android:icon="@drawable/ic_about_x">
+-            <intent
+-                android:action="android.intent.action.VIEW"
+-                android:data="https://x.com/EvolutionXROM" />
+-        </Preference>
+     </com.android.settingslib.widget.UntitledPreferenceCategory>
+ 
+     <PreferenceCategory
+@@ -93,27 +73,17 @@
+             android:title="@string/about_founder_2_title"
+             android:summary="@string/about_founder_2_summary" />-->
+ 
+-        <!-- Founder 3 -->
++        <!-- Founder 3 (removido no HiruOS)
+         <Preference
+             android:key="about_founder_3"
+             android:title="@string/about_founder_3_title"
+-            android:summary="@string/about_founder_3_summary" />
++            android:summary="@string/about_founder_3_summary" /> -->
+     </PreferenceCategory>
+ 
+     <PreferenceCategory
+         android:key="team_members"
+         android:title="@string/about_team_members_title">
+ 
+-        <Preference
+-            android:key="about_member_1"
+-            android:title="@string/about_member_1_title"
+-            android:summary="@string/about_member_1_summary" />
+-
+-        <Preference
+-            android:key="about_member_2"
+-            android:title="@string/about_member_2_title"
+-            android:summary="@string/about_member_2_summary" />
+-
+         <Preference
+             android:key="about_member_3"
+             android:title="@string/about_member_3_title"
+@@ -125,25 +95,6 @@
+             android:summary="@string/about_member_4_summary" />-->
+     </PreferenceCategory>
+ 
+-    <PreferenceCategory
+-        android:key="current_maintainers_category"
+-        android:title="@string/about_current_maintainers_title">
+-
+-        <Preference
+-            android:key="current_maintainers"
+-            android:title="@string/about_current_maintainers_title"
+-            android:summary="@string/about_current_maintainers_tap_to_view"
+-            android:persistent="false" />
+-    </PreferenceCategory>
+-
+-    <PreferenceCategory
+-        android:key="remembering"
+-        android:title="@string/about_remembering_title">
+ 
+-        <Preference
+-            android:key="about_member_5"
+-            android:title="@string/about_member_5_title"
+-            android:summary="@string/about_member_5_summary" />
+-    </PreferenceCategory>
+ 
+ </PreferenceScreen>
+diff --git a/res/xml/evolution_settings_qs_panel_style.xml b/res/xml/evolution_settings_qs_panel_style.xml
+index c1e7141..70cd6b2 100644
+--- a/res/xml/evolution_settings_qs_panel_style.xml
++++ b/res/xml/evolution_settings_qs_panel_style.xml
+@@ -19,7 +19,7 @@
+         android:title="@string/qs_panel_style_title"
+         android:entries="@array/qs_panel_style_entries"
+         android:entryValues="@array/qs_panel_style_values"
+-        android:defaultValue="0" />
++        android:defaultValue="8" />
+ 
+     <!-- The rows of the looks are added by QsPanelStyleSettings. -->
+     <PreferenceCategory
+diff --git a/res/xml/evolution_settings_themes.xml b/res/xml/evolution_settings_themes.xml
+index 53c9c21..e1caa1d 100644
+--- a/res/xml/evolution_settings_themes.xml
++++ b/res/xml/evolution_settings_themes.xml
+@@ -122,6 +122,20 @@
+             android:summary="@string/themes_navigation_bar_icons_summary"
+             android:fragment="org.evolution.settings.fragments.themes.NavigationBarIcons"/>
+ 
++        <!-- Status bar signal icon style (separate from Wi-Fi) -->
++        <Preference
++            android:key="android.theme.customization.signal_icon"
++            android:title="@string/theme_customization_signal_icon_title"
++            android:summary="@string/theme_customization_signal_icon_summary"
++            android:fragment="org.evolution.settings.fragments.themes.SignalIconStyle"/>
++
++        <!-- Status bar Wi-Fi icon style (separate from signal) -->
++        <Preference
++            android:key="android.theme.customization.wifi_icon"
++            android:title="@string/theme_customization_wifi_icon_title"
++            android:summary="@string/theme_customization_wifi_icon_summary"
++            android:fragment="org.evolution.settings.fragments.themes.WifiIconStyle"/>
++
+         <!-- Udfps icon -->
+         <Preference
+             android:key="udfps_icon"
+diff --git a/src/org/evolution/settings/fragments/about/About.kt b/src/org/evolution/settings/fragments/about/About.kt
+index 4d6dbd6..cc5f7cc 100644
+--- a/src/org/evolution/settings/fragments/about/About.kt
++++ b/src/org/evolution/settings/fragments/about/About.kt
+@@ -106,12 +106,7 @@ class About : SettingsPreferenceFragment(), Preference.OnPreferenceChangeListene
+         mAvatarLoader = GithubAvatarLoader.getInstance()
+ 
+         val avatarMap = linkedMapOf(
+-            "about_founder_1" to "joeyhuab",
+-            "about_founder_3" to "RealAkito",
+-            "about_member_1"  to "TechPanelGM",
+-            "about_member_2"  to "AidanWarner97",
+-            "about_member_3"  to "Onelots",
+-            "about_member_5"  to "apelete",
++            "about_founder_1" to "hirumixx3",
+         )
+         for ((key, username) in avatarMap) {
+             findPreference<Preference>(key)?.let {
+@@ -159,54 +154,9 @@ class About : SettingsPreferenceFragment(), Preference.OnPreferenceChangeListene
+     // -------------------------------------------------------------------------
+ 
+     private fun loadCurrentMaintainers(notifySheet: Boolean = false) {
+-        val cached = readCachedMaintainers()
+-        val cachedUpdatedAt = mPrefs.getLong(PREF_LAST_UPDATED, 0L)
+-        if (cached.isNotEmpty()) {
+-            mCachedMaintainerList = cached
+-            mCachedUpdatedAt = cachedUpdatedAt
+-            setupTeamMemberPreferences(readCachedGithubToPaypal())
+-        }
+-
+-        val hasCache = cached.isNotEmpty()
+-        val anyStale = mTreeCaches.values.any { it.isStale }
+-        if (hasCache && !anyStale && !notifySheet) return
+-
+-        mExecutor.execute {
+-            // No usable cache (first run, old cache format, or every cached entry
+-            // aged out of the active window): drop the conditional headers so a
+-            // 304 can't leave us with an empty list.
+-            if (!hasCache) mTreeCaches.values.forEach { it.invalidate() }
+-            val result = fetchMaintainersFromOtaWithConditionalTree()
+-            if (result == null) {
+-                mTreeCaches.values.forEach { it.touchLastCheck() }
+-                return@execute
+-            }
+-            if (result.notModified) {
+-                mTreeCaches.values.forEach { it.touchLastCheck() }
+-                if (notifySheet) {
+-                    mMainHandler.post { refreshOpenSheet(mCachedMaintainerList) }
+-                }
+-                return@execute
+-            }
+-
+-            val updatedAt = System.currentTimeMillis()
+-            writeMaintainersCache(result.maintainers, result.githubToPaypal, updatedAt)
+-            for ((branch, etag) in result.branchEtags) {
+-                val lastModified = result.branchLastModified[branch] ?: ""
+-                mTreeCaches[branch]?.write(etag, lastModified)
+-            }
+-
+-            val finalMaintainers = result.maintainers
+-            val finalGithubToPaypal = result.githubToPaypal
+-
+-            mMainHandler.post {
+-                if (!isUiSafe()) return@post
+-                mCachedMaintainerList = finalMaintainers
+-                mCachedUpdatedAt = updatedAt
+-                setupTeamMemberPreferences(finalGithubToPaypal)
+-                if (notifySheet) refreshOpenSheet(finalMaintainers)
+-            }
+-        }
++        // HiruOS: sem busca de maintainers no OTA da Evolution X.
++        // Categoria removida da tela; funcao mantida como no-op seguro.
++        return
+     }
+ 
+     private fun refreshOpenSheet(maintainers: List<MaintainerInfo>) {
+@@ -221,20 +171,10 @@ class About : SettingsPreferenceFragment(), Preference.OnPreferenceChangeListene
+     // -------------------------------------------------------------------------
+ 
+     private fun setupTeamMemberPreferences(githubToPaypal: Map<String, String>) {
+-        val hardcodedDonate = mapOf(
+-            "joeyhuab"      to "https://linktr.ee/joeyhuab",
+-            "realakito"     to "https://t.me/RealAkito",
+-            "aidanwarner97" to "https://linktr.ee/aidanlw",
+-            "apelete"       to "https://www.linkedin.com/posts/apelete_evolutionx-activity-7429791532091797504-ND3i",
+-        )
++        val hardcodedDonate = emptyMap<String, String>()
+ 
+         val teamGithubMap = linkedMapOf(
+-            "about_founder_1" to "joeyhuab",
+-            "about_founder_3" to "RealAkito",
+-            "about_member_1"  to "TechPanelGM",
+-            "about_member_2"  to "AidanWarner97",
+-            "about_member_3"  to "Onelots",
+-            "about_member_5"  to "apelete",
++            "about_founder_1" to "hirumixx3",
+         )
+ 
+         for ((prefKey, github) in teamGithubMap) {
+diff --git a/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java b/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
+index 639d90b..0bff933 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/QsPanelStyleSettings.java
+@@ -52,10 +52,11 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+     private static final int PANEL_STYLE_MYUI = 5;
+     private static final int PANEL_STYLE_HARMONY = 6;
+     private static final int PANEL_STYLE_ONEUI = 7;
++    private static final int PANEL_STYLE_IOS = 8;
+ 
+     private ListPreference mQsPanelStyle;
+     private QsStylePreviewView mQsStylePreview;
+-    private final QsStylePreviewView[] mQsStyleThumbs = new QsStylePreviewView[8];
++    private final QsStylePreviewView[] mQsStyleThumbs = new QsStylePreviewView[9];
+     private Preference mQsColorOSMediaArtFill;
+     private Preference mQsNothingColorStyle;
+     private Preference mQsRemixStyle;
+@@ -83,7 +84,7 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+         addRemixLooks(resolver);
+ 
+         final int panelStyle = Settings.System.getIntForUser(resolver,
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT);
+         updatePanelStylePrefs(panelStyle);
+         bindStyleThumbs(resolver, panelStyle);
+     }
+@@ -103,7 +104,7 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+         mQsStylePreview.setRemixLook(Settings.System.getIntForUser(resolver,
+                 KEY_QS_REMIX_STYLE, QsStylePreviewView.LOOK_STOCK, UserHandle.USER_CURRENT));
+         mQsStylePreview.setStyle(Settings.System.getIntForUser(resolver,
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT));
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT));
+     }
+ 
+     // One row per look, each drawn with its own preview, so a look can be told apart without
+@@ -157,13 +158,14 @@ public class QsPanelStyleSettings extends SettingsPreferenceFragment implements
+             R.id.qs_style_thumb_card, R.id.qs_style_thumb_classic,
+             R.id.qs_style_thumb_coloros, R.id.qs_style_thumb_nothingos,
+             R.id.qs_style_thumb_remix, R.id.qs_style_thumb_myui, R.id.qs_style_thumb_harmony,
+-            R.id.qs_style_thumb_oneui,
++            R.id.qs_style_thumb_oneui, R.id.qs_style_thumb_ios,
+         };
+         final int[] titleIds = {
+             R.id.qs_style_thumb_card_title, R.id.qs_style_thumb_classic_title,
+             R.id.qs_style_thumb_coloros_title, R.id.qs_style_thumb_nothingos_title,
+             R.id.qs_style_thumb_remix_title, R.id.qs_style_thumb_myui_title,
+             R.id.qs_style_thumb_harmony_title, R.id.qs_style_thumb_oneui_title,
++            R.id.qs_style_thumb_ios_title,
+         };
+         for (int i = 0; i < mQsStyleThumbs.length; i++) {
+             final int style = i;
+diff --git a/src/org/evolution/settings/fragments/quicksettings/QsStylePreviewView.java b/src/org/evolution/settings/fragments/quicksettings/QsStylePreviewView.java
+index ab3436a..53aafd4 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/QsStylePreviewView.java
++++ b/src/org/evolution/settings/fragments/quicksettings/QsStylePreviewView.java
+@@ -46,6 +46,7 @@ public class QsStylePreviewView extends View {
+     public static final int MYUI = 5;
+     public static final int HARMONY = 6;
+     public static final int ONEUI = 7;
++    public static final int IOS = 8;
+ 
+     // The Remix looks, the values of Settings.System.QS_REMIX_STYLE and QsStyle in SystemUI.
+     // 7 belonged to RR's Catalyxx glass, which Liquid Glass replaces.
+@@ -247,7 +248,7 @@ public class QsStylePreviewView extends View {
+         mPaint.setStyle(Paint.Style.FILL);
+         mPaint.setShader(null);
+         final boolean wallpaper = mStyle == COLOROS || mStyle == MYUI || mStyle == HARMONY
+-                || mStyle == ONEUI
++                || mStyle == ONEUI || mStyle == IOS
+                 || (mStyle == NOTHING && mNothingColors == NOTHING_COLORS_TRANSLUCENT);
+         if (wallpaper) {
+             mPaint.setShader(new LinearGradient(0, 0, w * .4f, h, 0xFF3B2440, 0xFF101527,
+@@ -266,7 +267,7 @@ public class QsStylePreviewView extends View {
+                     ? alpha(NOTHING_PANEL, .7f) : NOTHING_PANEL);
+             canvas.drawRect(0, 0, w, h, mPaint);
+         } else if (mStyle == COLOROS || mStyle == MYUI || mStyle == HARMONY
+-                || mStyle == ONEUI) {
++                || mStyle == ONEUI || mStyle == IOS) {
+             mPaint.setColor(0x33000000);
+             canvas.drawRect(0, 0, w, h, mPaint);
+         } else if (mStyle == REMIX && mRemixLook == LOOK_SOFT) {
+@@ -329,6 +330,9 @@ public class QsStylePreviewView extends View {
+             case ONEUI:
+                 drawOneUi(canvas, top, bottom);
+                 break;
++            case IOS:
++                drawIos(canvas, top, bottom);
++                break;
+             case NOTHING:
+                 drawNothing(canvas, top, bottom);
+                 break;
+@@ -338,6 +342,37 @@ public class QsStylePreviewView extends View {
+         }
+     }
+ 
++
++    // iOS Control Center: connectivity module, round toggles, vertical sliders.
++    private void drawIos(Canvas canvas, float top, float bottom) {
++        final float gap = 10;
++        final float mod = (WIDTH - gap) / 2;
++        pill(canvas, 0, top, mod, mod, 28, 0x33FFFFFF, 0x33FFFFFF);
++        pill(canvas, mod + gap, top, mod, mod, 28, 0x33FFFFFF, 0x33FFFFFF);
++        final int[] cols = {0xFF0A84FF, 0xFF30D158, 0xFF64D2FF, 0xFFBF5AF2};
++        for (int i = 0; i < 4; i++) {
++            final float cx = mod / 4 + (i % 2) * mod / 2;
++            final float cy = top + mod / 4 + (i / 2) * mod / 2;
++            mPaint.setColor(cols[i]);
++            canvas.drawCircle(d(cx), d(cy), d(26), mPaint);
++            icon(canvas, i, cx, cy, 24, Color.WHITE);
++        }
++        icon(canvas, 4, mod + gap + mod / 2, top + mod / 2, 36, Color.WHITE);
++        float y = top + mod + gap;
++        pill(canvas, 0, y, WIDTH, 92, 28, 0x33FFFFFF, 0x33FFFFFF);
++        for (int i = 0; i < 4; i++) {
++            final float cx = WIDTH / 8 + i * WIDTH / 4;
++            mPaint.setColor(i % 2 == 0 ? cols[i] : 0x66FFFFFF);
++            canvas.drawCircle(d(cx), d(y + 46), d(27), mPaint);
++            icon(canvas, i + 4, cx, y + 46, 24, Color.WHITE);
++        }
++        y += 92 + gap;
++        if (y + 110 < bottom) {
++            pill(canvas, 0, y, mod, 110, 28, 0xE6FFFFFF, 0xE6FFFFFF);
++            pill(canvas, mod + gap, y, mod, 110, 28, 0x33FFFFFF, 0x33FFFFFF);
++        }
++    }
++
+     // Card: the wide Internet and Bluetooth tiles, then icon tiles that are rounded squares
+     // when on and pills when off.
+     private void drawCard(Canvas canvas, float top, float bottom) {
+diff --git a/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java b/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
+index 51287e7..b3a6c04 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/QuickSettings.java
+@@ -158,7 +158,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
+         super.onResume();
+         updatePanelStyleSummary();
+         boolean split = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT) != 0;
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT) != 0;
+         mShadeLayout.setSummary(split ? R.string.shade_layout_split
+                 : R.string.shade_layout_combined);
+     }
+@@ -169,7 +169,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
+             return;
+         }
+         final int style = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_PANEL_STYLE, 8, UserHandle.USER_CURRENT);
+         final String[] values = getResources().getStringArray(R.array.qs_panel_style_values);
+         final String[] entries = getResources().getStringArray(R.array.qs_panel_style_entries);
+         for (int i = 0; i < values.length && i < entries.length; i++) {
+diff --git a/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java b/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
+index a56df9d..b4a8c61 100644
+--- a/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
++++ b/src/org/evolution/settings/fragments/quicksettings/ShadeLayoutSettings.java
+@@ -28,7 +28,7 @@ public class ShadeLayoutSettings extends SettingsPreferenceFragment {
+     public static void reset(Context context) {
+         ContentResolver resolver = context.getContentResolver();
+         Settings.System.putIntForUser(resolver,
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT);
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+                 Settings.System.QS_DUAL_SHADE_SWIPE_AREA, 25, UserHandle.USER_CURRENT);
+     }
+diff --git a/src/org/evolution/settings/fragments/statusbar/StatusBar.java b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+index 2864cda..fdddce6 100644
+--- a/src/org/evolution/settings/fragments/statusbar/StatusBar.java
++++ b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+@@ -154,7 +154,7 @@ public class StatusBar extends SettingsPreferenceFragment implements
+         mQuickPulldown.setOnPreferenceChangeListener(this);
+         updateQuickPulldownSummary(mQuickPulldown.getIntValue(0));
+         if (Settings.System.getIntForUser(getContext().getContentResolver(),
+-                Settings.System.QS_DUAL_SHADE, 0, UserHandle.USER_CURRENT) != 0) {
++                Settings.System.QS_DUAL_SHADE, 1, UserHandle.USER_CURRENT) != 0) {
+             mQuickPulldown.setEnabled(false);
+             mQuickPulldown.setSummary(R.string.shade_layout_quick_pulldown_unavailable);
+         }
+diff --git a/src/org/evolution/settings/fragments/themes/NavigationBarIcons.java b/src/org/evolution/settings/fragments/themes/NavigationBarIcons.java
+index 81cb729..f25094f 100644
+--- a/src/org/evolution/settings/fragments/themes/NavigationBarIcons.java
++++ b/src/org/evolution/settings/fragments/themes/NavigationBarIcons.java
+@@ -72,7 +72,16 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
+     private RecyclerView mRecyclerView;
+     private Adapter mAdapter;
+     private ThemeUtils mThemeUtils;
+-    private String mCategory = "android.theme.customization.navbar";
++    protected String category() { return "android.theme.customization.navbar"; }
++    protected String targetPackage() {
++        return Utils.isPackageInstalled(getContext(), "com.google.android.apps.nexuslauncher", false)
++                ? "com.google.android.apps.nexuslauncher" : "com.android.launcher3";
++    }
++    protected String[] previewDrawables() {
++        return new String[] {"ic_sysbar_back", "ic_sysbar_home", "ic_sysbar_recent"};
++    }
++    protected int titleRes() { return R.string.themes_navigation_bar_icons_title; }
++    private String mCategory;
+ 
+     private List<String> mPkgs;
+     private String mLauncherPackage;
+@@ -80,13 +89,12 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
+     @Override
+     public void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+-        getActivity().setTitle(R.string.themes_navigation_bar_icons_title);
++        getActivity().setTitle(titleRes());
++        mCategory = category();
+ 
+         mThemeUtils = ThemeUtils.getInstance(getActivity());
+ 
+-        mLauncherPackage = Utils.isPackageInstalled(getContext(), "com.google.android.apps.nexuslauncher", false)
+-                ? "com.google.android.apps.nexuslauncher"
+-                : "com.android.launcher3";
++        mLauncherPackage = targetPackage();
+ 
+         mPkgs = mThemeUtils.getOverlayPackagesForCategory(mCategory, mLauncherPackage);
+     }
+@@ -179,10 +187,11 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
+         // Runs in the background: the icons come from the overlay's resources.
+         private Preview loadPreview(String navPkg) {
+             try {
++                String[] d = previewDrawables();
+                 return new Preview(
+-                        getDrawable(context, navPkg, "ic_sysbar_back"),
+-                        getDrawable(context, navPkg, "ic_sysbar_home"),
+-                        getDrawable(context, navPkg, "ic_sysbar_recent"),
++                        getDrawable(context, navPkg, d[0]),
++                        getDrawable(context, navPkg, d[1]),
++                        getDrawable(context, navPkg, d[2]),
+                         mLauncherPackage.equals(navPkg) ? "Default" : getLabel(context, navPkg));
+             } catch (RuntimeException e) {
+                 return null;
+@@ -263,7 +272,7 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
+             PackageManager pm = context.getPackageManager();
+             Resources res = pm.getResourcesForApplication(pkg);
+             int resId = res.getIdentifier(drawableName, "drawable", pkg);
+-            return res.getDrawable(resId);
++            return resId == 0 ? null : res.getDrawable(resId);
+         }
+         catch (PackageManager.NameNotFoundException e) {
+             e.printStackTrace();
+diff --git a/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt b/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
+index 454f187..21714b5 100644
+--- a/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
++++ b/src/org/evolution/settings/preferences/ShadeLayoutPreference.kt
+@@ -31,7 +31,7 @@ class ShadeLayoutPreference @JvmOverloads constructor(
+     override fun onAttached() {
+         super.onAttached()
+         split = Settings.System.getIntForUser(
+-            context.contentResolver, Settings.System.QS_DUAL_SHADE, 0,
++            context.contentResolver, Settings.System.QS_DUAL_SHADE, 1,
+             UserHandle.USER_CURRENT) != 0
+         notifyDependencyChange(shouldDisableDependents())
+     }
+diff --git a/res/mipmap-anydpi-v26/ic_launcher_evolver.xml b/res/mipmap-anydpi-v26/ic_launcher_evolver.xml
+new file mode 100644
+index 0000000..18b7d44
+--- /dev/null
++++ b/res/mipmap-anydpi-v26/ic_launcher_evolver.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/ic_launcher_evolver_background" />
++    <foreground android:drawable="@drawable/ic_launcher_evolver_foreground" />
++    <monochrome android:drawable="@drawable/ic_launcher_evolver_monochrome" />
++</adaptive-icon>
+diff --git a/src/org/evolution/settings/fragments/themes/SignalIconStyle.java b/src/org/evolution/settings/fragments/themes/SignalIconStyle.java
+new file mode 100644
+index 0000000..bcaf1be
+--- /dev/null
++++ b/src/org/evolution/settings/fragments/themes/SignalIconStyle.java
+@@ -0,0 +1,14 @@
++package org.evolution.settings.fragments.themes;
++
++import com.android.settings.R;
++
++/** HiruOS: estilo do icone de sinal da barra de status, separado do Wi-Fi. */
++public class SignalIconStyle extends NavigationBarIcons {
++    @Override protected String category() { return "android.theme.customization.signal_icon"; }
++    @Override protected String targetPackage() { return "android"; }
++    @Override protected String[] previewDrawables() {
++        return new String[] {"ic_signal_cellular_2_4_bar", "ic_signal_cellular_3_4_bar",
++                "ic_signal_cellular_4_4_bar"};
++    }
++    @Override protected int titleRes() { return R.string.theme_customization_signal_icon_title; }
++}
+diff --git a/src/org/evolution/settings/fragments/themes/WifiIconStyle.java b/src/org/evolution/settings/fragments/themes/WifiIconStyle.java
+new file mode 100644
+index 0000000..d6b4572
+--- /dev/null
++++ b/src/org/evolution/settings/fragments/themes/WifiIconStyle.java
+@@ -0,0 +1,13 @@
++package org.evolution.settings.fragments.themes;
++
++import com.android.settings.R;
++
++/** HiruOS: estilo do icone de Wi-Fi da barra de status, separado do sinal. */
++public class WifiIconStyle extends NavigationBarIcons {
++    @Override protected String category() { return "android.theme.customization.wifi_icon"; }
++    @Override protected String targetPackage() { return "android"; }
++    @Override protected String[] previewDrawables() {
++        return new String[] {"ic_wifi_signal_2", "ic_wifi_signal_3", "ic_wifi_signal_4"};
++    }
++    @Override protected int titleRes() { return R.string.theme_customization_wifi_icon_title; }
++}

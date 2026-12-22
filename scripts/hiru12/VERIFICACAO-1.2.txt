@@ -1,0 +1,12 @@
+HiruOS 1.2 - build 2026-12-21
+Zip: ~/evox_r8q/out/target/product/r8q/HiruOS-17.0-20261221-r8q-1.2-Unofficial.zip (2.9G)
+MD5: 214ab0d77fa6ae1ccd45f1d50e935cff
+SHA256: d0fa89f9b63f3a418a03d82f137b14d0bd6bf2f23f05dfb50b6270ee3025b32f
+Build: lunch lineage_r8q-cp2a-user; m evolution -j8; completed 22:51 RC=0
+Log: ~/hiru12/build12.log  Snapshot 1.1: ~/hiru12/snapshot-1.1.txt
+Backup icones 1.1: ~/hiru12/backup_icons_1.1/  CC 1.1: ~/hiru12/IosControlCenter.1.1.kt
+Bootanimation MD5 ddade840b7e5d93576be6b01293052a4 (igual 1.1)
+Props: ro.modversion=1.2 ro.hiruos.display.version=v1.2-20261221 ro.build.user=hirumisu_pro_dev
+fstab.qcom: persist->/mnt/vendor/persist efs->/mnt/vendor/efs sec_efs->/efs (ext4 wait,check) - efs/RIL nao tocados
+Kernel 4.19 (Makefile VERSION=4 PATCHLEVEL=19) + KernelSU strings no boot.img
+Launcher3QuickStepHirumisu.apk inalterado da 1.1 (timestamp 05:33) - nav nao regredida

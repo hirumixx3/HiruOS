@@ -1,0 +1,133 @@
+# HiruOS patch: vendor/lineage
+# base HEAD: 721ae692da3a45d996f0d0a388a07d40d0756d20
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+# NOTE: binary file changes stripped from this patch (git apply cannot apply placeholders);
+# see docs/EXCLUDED-BINARIES.txt for: bootanimation/prebuilts/bootanimation.zip, overlay/common/frameworks/base/core/res/res/drawable-nodpi/default_wallpaper.png
+diff --git a/bootanimation/prebuilts/prebuilts.mk b/bootanimation/prebuilts/prebuilts.mk
+index ebe8037..f331e71 100644
+--- a/bootanimation/prebuilts/prebuilts.mk
++++ b/bootanimation/prebuilts/prebuilts.mk
+@@ -23,4 +23,6 @@ PRODUCT_COPY_FILES += \
+     vendor/lineage/bootanimation/prebuilts/bootanimation_aokp.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_aokp.zip \
+     vendor/lineage/bootanimation/prebuilts/bootanimation_cm.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_cm.zip \
+     vendor/lineage/bootanimation/prebuilts/bootanimation_rr.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_rr.zip \
+-    vendor/lineage/bootanimation/prebuilts/bootanimation_slim.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_slim.zip
++    vendor/lineage/bootanimation/prebuilts/bootanimation_slim.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_slim.zip \
++    vendor/lineage/bootanimation/prebuilts/bootanimation_prism.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_prism.zip \
++    vendor/lineage/bootanimation/prebuilts/bootanimation_prism_dynamic.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation_prism_dynamic.zip
+diff --git a/config/common_mobile.mk b/config/common_mobile.mk
+index 635c479..44c98a1 100644
+--- a/config/common_mobile.mk
++++ b/config/common_mobile.mk
+@@ -46,7 +46,7 @@ PRODUCT_COPY_FILES += \
+ 
+ # Legal
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.evolutionlegal.url=https://evolution-x.org/legal.php
++    ro.hiruoslegal.url=https://github.com/hirumixx3/R8Q_7.4_mainline
+ 
+ # Media
+ PRODUCT_PRODUCT_PROPERTIES += \
+diff --git a/config/common_mobile_full.mk b/config/common_mobile_full.mk
+index 27ecbdf..2d9f80c 100644
+--- a/config/common_mobile_full.mk
++++ b/config/common_mobile_full.mk
+@@ -5,6 +5,16 @@ PRODUCT_SIZE := full
+ 
+ # Apps
+ PRODUCT_PACKAGES += \
++    DeskClock \
++    DocumentsUI \
++    Jelly \
++    AudioFX \
++    ThemeStore \
++    Gallery2 \
++    Recorder \
++    Etar \
++    Twelve \
++    Camelot \
+     Profiles \
+     Seedvault
+ 
+diff --git a/config/evolution.mk b/config/evolution.mk
+index 576a3d4..6c3807f 100644
+--- a/config/evolution.mk
++++ b/config/evolution.mk
+@@ -3,7 +3,6 @@ PRODUCT_PACKAGES += \
+     AppDataBackup \
+     AxSandbox \
+     BatteryStatsViewer \
+-    EvoEgg \
+     GameSpace \
+     OmniJaws \
+     OmniStyle \
+diff --git a/config/version.mk b/config/version.mk
+index 0c4efad..a3eb2a5 100644
+--- a/config/version.mk
++++ b/config/version.mk
+@@ -18,15 +18,15 @@ EVO_VERSION := $(EVO_VERSION_BASE)-Vanilla
+ endif
+ 
+ # Internal version
+-LINEAGE_VERSION := EvolutionX-$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(shell date +%Y%m%d)-$(LINEAGE_BUILD)-$(EVO_VERSION)-$(EVO_BUILD_TYPE)
++LINEAGE_VERSION := HiruOS-$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(shell date +%Y%m%d)-$(LINEAGE_BUILD)-1.5-$(EVO_BUILD_TYPE)
+ 
+ # Display version
+-LINEAGE_DISPLAY_VERSION := v$(EVO_VERSION)-$(shell date +%Y%m%d)
++LINEAGE_DISPLAY_VERSION := v1.5-$(shell date +%Y%m%d)
+ 
+-# Evolution X version properties
++# HiruOS version properties
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.evolution.build.type=$(EVO_BUILD_TYPE) \
+-    ro.evolution.build.version=$(LINEAGE_VERSION) \
+-    ro.evolution.display.version=$(LINEAGE_DISPLAY_VERSION) \
+-    ro.evolution.version=$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR) \
+-    ro.modversion=$(EVO_VERSION)
++    ro.hiruos.build.type=$(EVO_BUILD_TYPE) \
++    ro.hiruos.build.version=$(LINEAGE_VERSION) \
++    ro.hiruos.display.version=$(LINEAGE_DISPLAY_VERSION) \
++    ro.hiruos.version=$(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR) \
++    ro.modversion=1.5
+diff --git a/overlay/common/frameworks/base/core/res/res/values/config.xml b/overlay/common/frameworks/base/core/res/res/values/config.xml
+index afa7e24..6b42e13 100644
+--- a/overlay/common/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/common/frameworks/base/core/res/res/values/config.xml
+@@ -90,8 +90,8 @@
+     <!--  Maximum number of supported users -->
+     <integer name="config_multiuserMaximumUsers">4</integer>
+ 
+-   <!-- Set icon mask to circle -->
+-   <string name="config_icon_mask" translatable="false">"M50 0A50 50,0,1,1,50 100A50 50,0,1,1,50 0"</string>
++   <!-- Set icon mask to Samsung One UI squircle (superellipse n=3.8) -->
++   <string name="config_icon_mask" translatable="false">"M100.0 50.0L99.94 61.9L99.77 67.12L99.49 71.15L99.1 74.55L98.59 77.51L97.96 80.16L97.22 82.55L96.35 84.72L95.37 86.7L94.26 88.51L93.03 90.16L91.66 91.66L90.16 93.03L88.51 94.26L86.7 95.37L84.72 96.35L82.55 97.22L80.16 97.96L77.51 98.59L74.55 99.1L71.15 99.49L67.12 99.77L61.9 99.94L50.0 100.0L38.1 99.94L32.88 99.77L28.85 99.49L25.45 99.1L22.49 98.59L19.84 97.96L17.45 97.22L15.28 96.35L13.3 95.37L11.49 94.26L9.84 93.03L8.34 91.66L6.97 90.16L5.74 88.51L4.63 86.7L3.65 84.72L2.78 82.55L2.04 80.16L1.41 77.51L0.9 74.55L0.51 71.15L0.23 67.12L0.06 61.9L0.0 50.0L0.06 38.1L0.23 32.88L0.51 28.85L0.9 25.45L1.41 22.49L2.04 19.84L2.78 17.45L3.65 15.28L4.63 13.3L5.74 11.49L6.97 9.84L8.34 8.34L9.84 6.97L11.49 5.74L13.3 4.63L15.28 3.65L17.45 2.78L19.84 2.04L22.49 1.41L25.45 0.9L28.85 0.51L32.88 0.23L38.1 0.06L50.0 0.0L61.9 0.06L67.12 0.23L71.15 0.51L74.55 0.9L77.51 1.41L80.16 2.04L82.55 2.78L84.72 3.65L86.7 4.63L88.51 5.74L90.16 6.97L91.66 8.34L93.03 9.84L94.26 11.49L95.37 13.3L96.35 15.28L97.22 17.45L97.96 19.84L98.59 22.49L99.1 25.45L99.49 28.85L99.77 32.88L99.94 38.1Z"</string>
+ 
+     <!-- Whether action menu items should be displayed in ALLCAPS or not.
+          Defaults to true. If this is not appropriate for specific locales
+diff --git a/prebuilt/common/bin/backuptool.sh b/prebuilt/common/bin/backuptool.sh
+index 3f8c13a..55613ab 100755
+--- a/prebuilt/common/bin/backuptool.sh
++++ b/prebuilt/common/bin/backuptool.sh
+@@ -55,7 +55,7 @@ if [ ! -r $P/etc/build.prop ] && [ ! -r $S/build.prop ]; then
+   echo "Backup/restore is not possible. Partition is probably empty"
+   return 1
+ fi
+-if ! grep -q "^ro.evolution.version=$V.*" $P/etc/build.prop $S/build.prop; then
++if ! grep -q "^ro.hiruos.version=$V.*" $P/etc/build.prop $S/build.prop; then
+   echo "Backup/restore is not possible. Incompatible ROM version: $V"
+   return 2
+ fi
+diff --git a/prebuilt/common/bin/backuptool_ab.sh b/prebuilt/common/bin/backuptool_ab.sh
+index cedb10b..e935daa 100755
+--- a/prebuilt/common/bin/backuptool_ab.sh
++++ b/prebuilt/common/bin/backuptool_ab.sh
+@@ -56,7 +56,7 @@ if [ ! -r /product/etc/build.prop ] && [ ! -r /system/build.prop ]; then
+   echo "Backup/restore is not possible. Partition is probably empty"
+   return 1
+ fi
+-if ! grep -q "^ro.evolution.version=$V.*" /product/etc/build.prop /system/build.prop; then
++if ! grep -q "^ro.hiruos.version=$V.*" /product/etc/build.prop /system/build.prop; then
+   echo "Backup/restore is not possible. Incompatible ROM version: $V"
+   return 2
+ fi

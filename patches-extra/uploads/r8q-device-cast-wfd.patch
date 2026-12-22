@@ -1,0 +1,35 @@
+From 2efcb203bcb6c4d71d5e7d2aa5b155edaa358f0b Mon Sep 17 00:00:00 2001
+From: Hirumisu <hirumisu@r8q>
+Date: Sat, 19 Dec 2026 20:13:16 +0000
+Subject: [PATCH] r8q: habilitar tela sem fio Cast/WFD visivel (Hirumisu)
+
+---
+ configs/properties/vendor.prop                                 | 3 +++
+ .../overlay/frameworks/base/core/res/res/values/config.xml     | 2 ++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index 0baa364..b8516f7 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -77,3 +77,6 @@ persist.dbg.wfc_avail_ovr=1
+ # Bluetooth A2DP sem offload (pedido Hirumisu)
+ persist.bluetooth.a2dp_offload.disabled=true
+ ro.bluetooth.a2dp_offload.supported=false
++
++# Tela sem fio / Cast WFD (autoria Hirumisu)
++persist.debug.wfd.enable=1
+diff --git a/overlays/overlay/frameworks/base/core/res/res/values/config.xml b/overlays/overlay/frameworks/base/core/res/res/values/config.xml
+index 22fd2b4..2aaeac0 100644
+--- a/overlays/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlays/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -79,4 +79,6 @@
+         <item>LONGTERM_PSDS_SERVER_2=https://path2.xtracloud.net/xtra3grcej.bin</item>
+         <item>LONGTERM_PSDS_SERVER_3=https://path3.xtracloud.net/xtra3grcej.bin</item>
+     </string-array>
++    <!-- Tela sem fio / Cast WFD visivel (autoria Hirumisu): sem isso o framework esconde a opcao e os 3 pontinhos -->
++    <bool name="config_enableWifiDisplay">true</bool>
+ </resources>
+-- 
+2.43.0
+

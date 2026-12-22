@@ -1,0 +1,51 @@
+From 53302e576c021381fd81ac97d3d4000716548347 Mon Sep 17 00:00:00 2001
+From: Hirumisu <hirumisu@r8q>
+Date: Sat, 19 Dec 2026 20:07:54 +0000
+Subject: [PATCH] r8q: remover launcher Trebuchet/EvoX, voltar launcher Google
+ (Hirumisu)
+
+---
+ launcher/Android.bp             |  14 --------------
+ launcher/Launcher3QuickStep.apk | Bin 22104185 -> 0 bytes
+ lineage_r8q.mk                  |   3 +--
+ 3 files changed, 1 insertion(+), 16 deletions(-)
+ delete mode 100644 launcher/Android.bp
+ delete mode 100644 launcher/Launcher3QuickStep.apk
+
+diff --git a/launcher/Android.bp b/launcher/Android.bp
+deleted file mode 100644
+index eb3b8a8..0000000
+--- a/launcher/Android.bp
++++ /dev/null
+@@ -1,14 +0,0 @@
+-// Launcher aprovado do Hirumisu (gaveta H/V One UI 4x5, slider icones,
+-// dock escalando) - APK aprovado MD5 0e0c08b2b1e4a7e38d9f8b9899b6448a,
+-// re-assinado na build com a chave hirumi (certificate platform).
+-android_app_import {
+-    name: "Launcher3QuickStepHirumisu",
+-    apk: "Launcher3QuickStep.apk",
+-    certificate: "platform",
+-    privileged: true,
+-    product_specific: true,
+-    overrides: ["Launcher3QuickStep", "Launcher3"],
+-    dex_preopt: {
+-        enabled: false,
+-    },
+-}
+diff --git a/launcher/Launcher3QuickStep.apk b/launcher/Launcher3QuickStep.apk
+deleted file (binario removido do patch; APK Trebuchet/EvoX retirado da ROM)
+
+diff --git a/lineage_r8q.mk b/lineage_r8q.mk
+index bb33579..967bfd8 100644
+--- a/lineage_r8q.mk
++++ b/lineage_r8q.mk
+@@ -38,5 +38,4 @@ PRODUCT_PACKAGES += \
+     DeskClock \
+     Aperture \
+     Music \
+-    DocumentsUI \
+-    Launcher3QuickStepHirumisu
++    DocumentsUI
+-- 
+2.43.0
+

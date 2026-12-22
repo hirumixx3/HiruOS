@@ -1,0 +1,40 @@
+# HiruOS patch: lineage-sdk
+# base HEAD: f84436d3e8734fc491f44e75de1e013b8445f5fd
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/lineage/res/res/values-pt-rBR/strings.xml b/lineage/res/res/values-pt-rBR/strings.xml
+index b7f99a6..56293a6 100644
+--- a/lineage/res/res/values-pt-rBR/strings.xml
++++ b/lineage/res/res/values-pt-rBR/strings.xml
+@@ -56,9 +56,9 @@
+     <string name="permlab_manageRemotePrefs">Administrar configurações remotas</string>
+     <string name="permdesc_manageRemotePrefs">Permite que um app gerencie configurações remotas</string>
+     <string name="build_date">Data de compilação</string>
+-    <string name="lineage_api_level">Nível de API do Evolution X</string>
+-    <string name="lineage_updates">Atualizações do Evolution X</string>
+-    <string name="lineage_version">Versão do Evolution X</string>
++    <string name="lineage_api_level">Nível de API do HiruOS</string>
++    <string name="lineage_updates">Atualizações do HiruOS</string>
++    <string name="lineage_version">Versão do HiruOS</string>
+     <string name="lineage_vendor_security_patch">Nível de correções de segurança da fabricante</string>
+     <string name="unknown">Desconhecido</string>
+     <string name="app_killed_message">Aplicativo encerrado</string>
+diff --git a/lineage/res/res/values/strings.xml b/lineage/res/res/values/strings.xml
+index 7e6c9e4..77f86d9 100644
+--- a/lineage/res/res/values/strings.xml
++++ b/lineage/res/res/values/strings.xml
+@@ -85,11 +85,11 @@
+     <!-- About device screen, build date -->
+     <string name="build_date">Build date</string>
+     <!-- About device screen, Evolution X API Level -->
+-    <string name="lineage_api_level">Evolution X API level</string>
++    <string name="lineage_api_level">HiruOS API level</string>
+     <!-- About device screen, Evolution X updates -->
+-    <string name="lineage_updates">Evolution X updates</string>
++    <string name="lineage_updates">HiruOS updates</string>
+     <!-- About device screen, Evolution X version -->
+-    <string name="lineage_version">Evolution X version</string>
++    <string name="lineage_version">Versão do HiruOS</string>
+     <!-- About device screen, vendor security patch -->
+     <string name="lineage_vendor_security_patch">Vendor security patch level</string>
+ 

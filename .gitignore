@@ -1,0 +1,9 @@
+# Nunca subir chaves privadas, senhas ou saida de build
+*.pk8
+*.key
+*.p12
+*hirumi_keys*
+out/
+*.zip
+*.apk
+*.img

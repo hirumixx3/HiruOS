@@ -1,0 +1,15 @@
+c04a60aba7c7cc12ed2888bea6a0dfc4  out/target/product/r8q/HiruOS-17.0-20261221-r8q-1.1-Unofficial.zip
+5e5a66f02d6f882228b9b26f649d8f4b  out/target/product/r8q/product/app/Aperture/Aperture.apk
+aa5f5a85e55c3e0e5cb94000c30543a3  out/target/product/r8q/product/app/DeskClock/DeskClock.apk
+10b55d27088beae268e46dc85e410d00  out/target/product/r8q/product/app/ExactCalculator/ExactCalculator.apk
+c650ce850df2b16f44629b38ad5a8efc  out/target/product/r8q/product/app/Jelly/Jelly.apk
+6b55aa236f98aee7c21ad333f7875b56  out/target/product/r8q/system_ext/priv-app/GameSpace/GameSpace.apk
+260adb0119aac3a53ad1048b18da29c7  out/target/product/r8q/system_ext/priv-app/QuickAccessWallet/QuickAccessWallet.apk
+47a677a64481d1cf11bf6ef8df2a21ad  out/target/product/r8q/system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk
+d4b2ba0b227b28a1a71bc5ea64fef860  out/target/product/r8q/system_ext/priv-app/ThemeStore/ThemeStore.apk
+2f11e7e2544933ea864af30e82ea5931  out/target/product/r8q/system_ext/priv-app/Updater/Updater.apk
+3fcfd72515e1081c59cfaf7236843477  out/target/product/r8q/system/priv-app/DocumentsUI/DocumentsUI.apk
+ddade840b7e5d93576be6b01293052a4  out/target/product/r8q/product/media/bootanimation.zip
+/dev/block/bootdevice/by-name/persist	                /mnt/vendor/persist	   ext4	   noatime,nosuid,nodev,noauto_da_alloc,discard,journal_checksum,data=ordered,errors=panic	              wait,check
+/dev/block/bootdevice/by-name/efs	                    /mnt/vendor/efs	       ext4	   noatime,nosuid,nodev,noauto_da_alloc,discard,journal_checksum,data=ordered,errors=panic	              wait,check
+/dev/block/bootdevice/by-name/sec_efs	                /efs	               ext4	   noatime,nosuid,nodev,noauto_da_alloc,discard,journal_checksum,data=ordered,errors=panic	              wait,check

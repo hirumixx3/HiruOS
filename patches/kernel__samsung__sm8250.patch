@@ -1,0 +1,37 @@
+# HiruOS patch: kernel/samsung/sm8250
+# base HEAD: 9ac73d6d2540da4708564b26e6e8a800136523e4
+# snapshot: 2026-12-22T01:02:13Z
+# apply inside the project dir: git apply <this file>  (or scripts/apply-patches.sh from tree root)
+diff --git a/arch/arm64/configs/vendor/samsung/r8q.config b/arch/arm64/configs/vendor/samsung/r8q.config
+index 788e4a8ba..837fe63b6 100644
+--- a/arch/arm64/configs/vendor/samsung/r8q.config
++++ b/arch/arm64/configs/vendor/samsung/r8q.config
+@@ -70,3 +70,8 @@ CONFIG_SND_SOC_WM_ADSP=y
+ CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS=y
+ # CONFIG_TRANSPARENT_HUGEPAGE_MADVISE is not set
+ CONFIG_XARRAY_MULTI=y
++
++# HiruOS: KernelSU normal built-in
++CONFIG_KPROBES=y
++CONFIG_KPROBE_EVENTS=y
++CONFIG_KSU=y
+diff --git a/drivers/Kconfig b/drivers/Kconfig
+index 225c76994..795ffbf2b 100644
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -266,4 +266,5 @@ source "drivers/gator/Kconfig"
+ source "drivers/security/samsung/tzic/Kconfig"
+ 
+ source "drivers/spu_verify/Kconfig"
++source "drivers/kernelsu/Kconfig"
+ endmenu
+diff --git a/drivers/Makefile b/drivers/Makefile
+index 55040e25b..0c6fb19f8 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -237,3 +237,5 @@ obj-$(CONFIG_GPS_BCM4753)	+= gps/
+ 
+ # SPU signature verify
+ obj-$(CONFIG_SPU_VERIFY) += spu_verify/
++
++obj-$(CONFIG_KSU) += kernelsu/
